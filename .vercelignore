@@ -2,9 +2,15 @@
 .env*
 *.pdf
 .git
+.github
 node_modules
 .next
-api.py
-server.mjs
+*.py
 *.mjs
+*.tsbuildinfo
+*-test.ts
+requirements.*
+Dockerfile
+compose.yaml
+.dockerignore
 AGENTS.md

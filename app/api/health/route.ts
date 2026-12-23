@@ -5,6 +5,7 @@ export function GET() {
       app: "online",
       relay:
         process.env.VW_RELAY_DATABASE_URL ||
+        process.env.VW_CONTAINER === "1" ||
         process.env.NODE_ENV === "development"
           ? "configured"
           : "disabled",

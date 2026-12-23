@@ -1,5 +1,18 @@
 ﻿module.exports = {
   devIndicators: false,
+  ...(process.env.VW_CONTAINER === "1"
+    ? {
+        output: "standalone",
+        async rewrites() {
+          return [
+            {
+              source: "/local-files/:path*",
+              destination: "http://api:8100/files/:path*",
+            },
+          ];
+        },
+      }
+    : {}),
   outputFileTracingExcludes: {
     "/*": ["./.local/**/*"],
     "/api/relay": ["./.local/**/*"],
@@ -23,7 +36,9 @@
           NEXT_PUBLIC_TG_ID: process.env.TELEGRAM_API_ID || "",
           NEXT_PUBLIC_TG_HASH: process.env.TELEGRAM_API_HASH || "",
         }
-      : {},
+      : process.env.VW_CONTAINER === "1"
+        ? { NEXT_PUBLIC_COMPOSE: "1" }
+        : {},
   turbopack: {
     rules: {
       "**/@fuman/utils/encodings/base64.js": {

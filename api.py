@@ -5,10 +5,13 @@ import hashlib, os, json, pg8000
 from contextlib import contextmanager
 from flask import Flask, request, Response, abort
 app=Flask(__name__)
+web_port=int(os.getenv("VW_WEB_PORT","3000"))
+origins={f"http://{host}:{web_port}" for host in ("localhost", "127.0.0.1")}
+api_host=os.getenv("VW_API_HOST","127.0.0.1:8100")
 
 @contextmanager
 def db():
-    conn=pg8000.connect(user='postgres',database='postgres',host='127.0.0.1',port=55432,password=os.environ['VW_PASSWORD'])
+    conn=pg8000.connect(user='postgres',database=os.getenv('PGDATABASE','postgres'),host=os.getenv('PGHOST','127.0.0.1'),port=int(os.getenv('PGPORT','55432')),password=os.environ['VW_PASSWORD'])
     try:
         yield conn.cursor()
         conn.commit()
@@ -21,17 +24,23 @@ with db() as c:
 app.config['MAX_CONTENT_LENGTH']=10485760
 @app.before_request
 def check():
-    if request.host != '127.0.0.1:8100' or (request.method!='OPTIONS' and request.headers.get('X-Vault')!='local'):
+    if request.host != api_host or (request.origin and request.origin not in origins) or (request.path!='/health' and request.method!='OPTIONS' and request.headers.get('X-Vault')!='local'):
         abort(403)
 
 @app.after_request
 def cors(response):
-    if request.origin in ['http://localhost:3000','http://127.0.0.1:3000']:
+    if request.origin in origins:
         response.headers['Access-Control-Allow-Origin']=request.origin
         response.headers['Access-Control-Allow-Headers']='X-Vault, Content-Type'
         response.headers['Access-Control-Allow-Methods']='GET, PUT'
     response.headers['Cache-Control']='no-store'
     return response
+
+@app.get('/health')
+def health():
+    with db() as c:
+        c.execute('SELECT 1')
+    return {'status':'ok'}
 
 @app.get('/files')
 def files():
@@ -46,7 +55,7 @@ def save(job):
     prior=request.args.get("prior")
     if prior:
         # Compare and swap only opaque vault indexes, never ordinary backups.
-        if request.headers.get("Origin") not in ("http://localhost:3000","http://127.0.0.1:3000"):
+        if request.origin not in origins:
             abort(403)
         with db() as c:
             c.execute("SELECT name FROM originals WHERE id=%s AND sha=%s FOR UPDATE",(job,prior))

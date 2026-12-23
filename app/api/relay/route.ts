@@ -12,20 +12,23 @@ const globals = globalThis as typeof globalThis & {
 async function database() {
   if (globals.vwPool) return globals.vwPool;
   const url = process.env.VW_RELAY_DATABASE_URL;
-  if (!url && process.env.NODE_ENV !== "development") throw Error();
+  const compose = process.env.VW_CONTAINER === "1";
+  if (!url && !compose && process.env.NODE_ENV !== "development") throw Error();
   const pool = new Pool({
     ...(url
       ? { connectionString: url }
-      : {
-          host: "127.0.0.1",
-          port: 55432,
-          database: "postgres",
-          user: "postgres",
-          password:
-            process.env.NODE_ENV === "development"
-              ? await readFile(".local/key", "utf8")
-              : undefined,
-        }),
+      : compose
+        ? {}
+        : {
+            host: "127.0.0.1",
+            port: 55432,
+            database: "postgres",
+            user: "postgres",
+            password:
+              process.env.NODE_ENV === "development"
+                ? await readFile(".local/key", "utf8")
+                : undefined,
+          }),
     connectionTimeoutMillis: 3000,
     max: 4,
   });
@@ -35,7 +38,10 @@ async function database() {
  expires timestamptz not null, max_reads int not null, reads int default 0,
  revoked boolean default false, payload bytea, size int not null);
  CREATE TABLE IF NOT EXISTS vw_rate(bucket text primary key, hits int, until_at timestamptz)`);
-  if (!globals.vwCleanup && process.env.NODE_ENV === "development") {
+  if (
+    !globals.vwCleanup &&
+    (compose || process.env.NODE_ENV === "development")
+  ) {
     globals.vwCleanup = setInterval(
       () => void pool.query(clean).catch(() => {}),
       60000,
@@ -54,7 +60,11 @@ const reply = (state: string, status = 200, data = {}) =>
 const info = `SELECT reads,expires,max_reads AS cap,size,CASE WHEN revoked THEN 'revoked' WHEN expires<=clock_timestamp() THEN 'expired' WHEN max_reads>0 AND reads>=max_reads THEN 'limited' ELSE 'valid' END AS state FROM vw_shares WHERE id=$1`;
 export async function POST(req: Request) {
   const h = req.headers;
-  if (h.get("origin") !== new URL(req.url).origin || !h.has("x-vw-action"))
+  const origin =
+    process.env.VW_CONTAINER === "1"
+      ? "http://" + h.get("host")
+      : new URL(req.url).origin;
+  if (h.get("origin") !== origin || !h.has("x-vw-action"))
     return reply("denied", 403);
   const action = h.get("x-vw-action")!,
     id = h.get("x-vw-id") || "",

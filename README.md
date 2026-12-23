@@ -1,5 +1,27 @@
 # VaultWoven
 
+## Docker on localhost
+
+With Docker Compose and Node.js installed, run these commands from the repository root.
+
+```sh
+node docker-env.mjs
+docker compose --env-file .env.docker up --build --wait
+node docker-test.mjs
+```
+
+Open http://localhost:3100. The first command generates a private database password once. Keep .env.docker with the persistent database volume. The API and PostgreSQL have no published ports. This database starts separately from the development database. Stop the stack with `docker compose --env-file .env.docker down` to retain data. Avoid the -v flag.
+
+For provider connections add the public variables below to .env.docker and rebuild. Only enable NEXT_PUBLIC_GOOGLE_PICKER_APPROVED=true after approval. Set VW_WEB_PORT to change the default port and export the same value when running the smoke test. Run that test before enabling the optional beta gate.
+
+## Vercel Hobby
+
+After CI passes, import the GitHub repository in Vercel with main as production branch. Select the repository root and Next.js. Vercel builds the source directly. Leave VW_CONTAINER unset. The local Python API and PostgreSQL service stay in Compose. Telegram transfers run in the browser.
+
+Configure the public provider variables below before deploying. Never include the Google client secret. For hosted share links configure VW_RELAY_DATABASE_URL for a separate PostgreSQL database and set CRON_SECRET for the scheduled cleanup. Keep both server-only and isolate preview data. Check /status and /api/health after deployment.
+
+## Development
+
 Run npm ci with Node installed. Install uv and run node server.mjs and npm run dev in separate terminals. Open http://localhost:3000/#Sources. The local Python/PostgreSQL prototype stores unencrypted test files in .local. Never publish this directory.
 
 See [phase status and recovery tests](PHASES.md). Use Library for file and folder backups, Transfers to manage jobs, Photos for the timeline and Trash for reversible removal. Use only non-sensitive test data until provider eligibility and live recovery are confirmed.

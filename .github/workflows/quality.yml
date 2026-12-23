@@ -93,11 +93,9 @@ jobs:
       - run: npm run test:vault
       - run: npm run test:shares
 
-  deploy:
-    needs: [quality, secrets, browsers]
-    if: vars.VERCEL_PROJECT_ID != '' && vars.VERCEL_ORG_ID != '' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+  containers:
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
@@ -105,13 +103,19 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Deploy verified revision
-        env:
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Build and start isolated Compose stack
         run: |
-          test -n "$VERCEL_TOKEN"
-          args=()
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then args+=(--prod); fi
-          npx --yes vercel@69.8.0 deploy --yes --token="$VERCEL_TOKEN" "${args[@]}"
+          node docker-env.mjs
+          docker compose --env-file .env.docker up --build --wait --wait-timeout 120
+      - name: Verify web, PostgreSQL restore and encrypted relay readiness
+        env:
+          VW_TEST_DISPOSABLE: "1"
+        run: |
+          node docker-test.mjs
+          docker compose --env-file .env.docker images
+      - name: Report service failures
+        if: failure()
+        run: docker compose --env-file .env.docker logs --tail=40
+      - name: Stop disposable stack
+        if: always()
+        run: docker compose --env-file .env.docker down

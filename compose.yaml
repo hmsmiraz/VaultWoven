@@ -1,0 +1,75 @@
+name: vaultwoven
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${VW_DB_PASSWORD:?Set VW_DB_PASSWORD in .env.docker}
+      POSTGRES_DB: vaultwoven
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "vaultwoven"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      VW_PASSWORD: ${VW_DB_PASSWORD}
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: vaultwoven
+      VW_API_HOST: api:8100
+      VW_WEB_PORT: ${VW_WEB_PORT:-3100}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request as u; u.urlopen(u.Request('http://api:8100/health'),timeout=3)",
+        ]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        NEXT_PUBLIC_TG_ID: ${NEXT_PUBLIC_TG_ID:-}
+        NEXT_PUBLIC_TG_HASH: ${NEXT_PUBLIC_TG_HASH:-}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+        NEXT_PUBLIC_GOOGLE_PICKER_APPROVED: ${NEXT_PUBLIC_GOOGLE_PICKER_APPROVED:-false}
+    environment:
+      VW_CONTAINER: "1"
+      VW_WEB_PORT: ${VW_WEB_PORT:-3100}
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGDATABASE: vaultwoven
+      PGPASSWORD: ${VW_DB_PASSWORD}
+      VW_BETA_INVITE_HASHES: ${VW_BETA_INVITE_HASHES:-}
+    ports:
+      - "127.0.0.1:${VW_WEB_PORT:-3100}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+volumes:
+  data:

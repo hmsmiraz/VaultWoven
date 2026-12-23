@@ -2,6 +2,17 @@
 import { createHash } from "node:crypto";
 const cookie = "vw-invite";
 export async function proxy(req: NextRequest) {
+  const host = req.headers.get("host");
+  const port = process.env.VW_WEB_PORT || "3100";
+  const docker = process.env.VW_CONTAINER === "1";
+  if (
+    docker &&
+    req.nextUrl.pathname !== "/api/health" &&
+    host !== "localhost:" + port &&
+    host !== "127.0.0.1:" + port
+  )
+    return new Response(null, { status: 403 });
+  const origin = docker ? "http://" + host : req.nextUrl.origin;
   const raw = process.env.VW_BETA_INVITE_HASHES;
   if (!raw) return NextResponse.next();
   const path = req.nextUrl.pathname;
@@ -32,7 +43,7 @@ export async function proxy(req: NextRequest) {
   const secure = req.nextUrl.protocol === "https:";
   if (path === "/invite" && req.method === "POST") {
     if (
-      req.headers.get("origin") !== req.nextUrl.origin ||
+      req.headers.get("origin") !== origin ||
       Number(req.headers.get("content-length")) > 1024 ||
       !req.headers
         .get("content-type")
@@ -41,7 +52,7 @@ export async function proxy(req: NextRequest) {
       return new Response(null, { status: 403 });
     const code = String((await req.formData()).get("invite") || "");
     if (valid(code)) {
-      const res = NextResponse.redirect(new URL("/", req.url), 303);
+      const res = NextResponse.redirect(new URL("/", origin), 303);
       res.cookies.set(cookie, code, {
         httpOnly: true,
         secure,

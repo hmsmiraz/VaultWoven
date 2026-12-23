@@ -36,11 +36,16 @@ export interface Provider {
   read(item: Item): Promise<Blob>;
 }
 async function api(path = "", body?: File) {
-  const r = await fetch("http://127.0.0.1:8100/files" + path, {
-    headers: { "X-Vault": "local" },
-    method: body ? "PUT" : "GET",
-    body,
-  });
+  const r = await fetch(
+    (process.env.NEXT_PUBLIC_COMPOSE === "1"
+      ? "/local-files"
+      : "http://127.0.0.1:8100/files") + path,
+    {
+      headers: { "X-Vault": "local" },
+      method: body ? "PUT" : "GET",
+      body,
+    },
+  );
   if (!r.ok) throw Error("Local request failed (" + r.status + ")");
   return r;
 }

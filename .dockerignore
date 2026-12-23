@@ -1,0 +1,16 @@
+**
+!app/
+!app/**
+!public/
+!public/**
+!package.json
+!package-lock.json
+!tsconfig.json
+!proxy.ts
+!next.config.js
+!browser-base64.cjs
+!requirements.txt
+!api.py
+**/.env*
+**/*.pem
+**/*.key
