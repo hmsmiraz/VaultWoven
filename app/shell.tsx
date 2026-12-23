@@ -6,6 +6,18 @@ interface InstallEvent extends Event {
 }
 export function Install() {
   const [prompt, offer] = useState<InstallEvent>();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [feedback, notify] = useState("");
+  async function install() {
+    dialog.current?.close();
+    if (!prompt) return;
+    offer(undefined);
+    try {
+      await prompt.prompt();
+    } catch {
+      notify("Install from your browser menu or refresh and try again.");
+    }
+  }
   const [offline, set] = useState(false);
   useEffect(() => {
     const update = () => set(!navigator.onLine);
@@ -13,7 +25,11 @@ export function Install() {
       e.preventDefault();
       offer(e as InstallEvent);
     }
-    const installed = () => offer(undefined);
+    const installed = () => {
+      dialog.current?.close();
+      offer(undefined);
+      notify("");
+    };
     update();
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
@@ -34,11 +50,37 @@ export function Install() {
           Offline. Keep this tab open and reconnect to resume queued transfers.
         </div>
       )}
+      <dialog
+        className="install-choice"
+        ref={dialog}
+        aria-labelledby="install-title"
+      >
+        <h2 id="install-title">Install VaultWoven</h2>
+        <p>
+          This is the local version. It only works while your local server is
+          running.
+        </p>
+        <a
+          href="https://vaultwoven.vercel.app/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open the live app
+        </a>
+        <p>
+          Choose Install there to use VaultWoven without running localhost. Your
+          local files stay on this computer.
+        </p>
+        <button onClick={() => void install()}>Install local copy</button>{" "}
+        <button onClick={() => dialog.current?.close()}>Cancel</button>
+      </dialog>
+      {feedback && <p role="status">{feedback}</p>}
       {prompt && (
         <button
-          onClick={async () => {
-            offer(undefined);
-            await prompt.prompt();
+          onClick={() => {
+            if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname))
+              dialog.current?.showModal();
+            else void install();
           }}
         >
           <Download size={16} /> Install

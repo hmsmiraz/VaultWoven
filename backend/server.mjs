@@ -18,7 +18,7 @@ const pg = new Postgres({
 });
 if (!fs.existsSync(".local/db/PG_VERSION")) await pg.initialise();
 await pg.start();
-const api = spawn("uv", ["run", "api.py"], {
+const api = spawn("uv", ["run", "backend/api.py"], {
   stdio: "inherit",
   env: { ...process.env, VW_PASSWORD: password },
 });

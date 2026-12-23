@@ -1,5 +1,6 @@
 ﻿"use client";
 import { useState, useEffect, useRef } from "react";
+import { ShieldCheck } from "lucide-react";
 import { local, type Provider } from "../storage";
 import { strong, recoveryCode } from "./crypto";
 import {
@@ -34,11 +35,21 @@ function safeName(name: string) {
     ? safe
     : safe + ".bin";
 }
-function lock() {
-  document.body.hidden = true;
-  location.reload();
-}
 export default function Vault() {
+  const [generation, reset] = useState(0);
+  useEffect(() => {
+    if (!window.frameElement?.classList.contains("vault-panel")) return;
+    document.documentElement.classList.add("embedded-vault");
+    window.frameElement.dispatchEvent(new Event("vault-ready"));
+    return () => document.documentElement.classList.remove("embedded-vault");
+  }, []);
+  return (
+    <div className="vault-root">
+      <VaultSession key={generation} lock={() => reset((n) => n + 1)} />
+    </div>
+  );
+}
+function VaultSession({ lock }: { lock: () => void }) {
   const [provider, setProvider] = useState<Provider>();
   const [session, setSession] = useState<Session>();
   const [mode, setMode] = useState<
@@ -53,9 +64,14 @@ export default function Vault() {
   const [dark, setDark] = useState(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
+    document.body.hidden = false;
     const c = new AbortController();
     controller.current = c;
-    setDark(localStorage.theme === "dark");
+    function theme() {
+      setDark(localStorage.theme === "dark");
+    }
+    theme();
+    window.addEventListener("vault-theme", theme);
     let timer: number,
       deadline = Date.now() + 300000;
     function stop() {
@@ -79,7 +95,9 @@ export default function Vault() {
       document.body.hidden = true;
     }
     function show(e: PageTransitionEvent) {
-      if (e.persisted) location.reload();
+      if (e.persisted) {
+        lock();
+      }
     }
     const events = ["pointerdown", "keydown", "scroll", "input"];
     events.forEach((n) => window.addEventListener(n, reset));
@@ -112,7 +130,7 @@ export default function Vault() {
         setError(
           e instanceof VaultError
             ? e.message
-            : "Storage unavailable. Check the local service or reconnect Telegram in Connections.",
+            : "Storage unavailable. Check the local service or reconnect Telegram in Settings.",
         );
       }
     });
@@ -124,6 +142,7 @@ export default function Vault() {
       window.removeEventListener("storage", changed);
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", show);
+      window.removeEventListener("vault-theme", theme);
     };
   }, []);
   async function run(
@@ -257,7 +276,8 @@ export default function Vault() {
         <h1>Secure vault</h1>
         {provider && !session && (
           <section>
-            <b>
+            <h2 className="vault-heading">
+              <ShieldCheck aria-hidden="true" size={26} />
               {
                 {
                   loading: "",
@@ -268,12 +288,17 @@ export default function Vault() {
                   recover: "Reset your passphrase",
                 }[mode]
               }
-            </b>
+            </h2>
             <p>
-              Only files added here are encrypted in your browser. Keep your
-              recovery key separately. If you lose both the key and passphrase,
-              nobody can restore your files.
+              VaultWoven encrypts files in this browser before uploading them.
+              Files already in your Library remain unchanged.
             </p>
+            {mode === "new" && !code && (
+              <p className="key-note">
+                Store your recovery key separately from your passphrase. Losing
+                both means losing access to your files.
+              </p>
+            )}
             {mode === "new" ? (
               code ? (
                 <>
@@ -522,7 +547,7 @@ export default function Vault() {
           </article>
         ))}
         <footer>
-          <a href="/#Sources">Connections</a> · <a href="/help">Help</a>
+          <a href="/#Settings">Settings</a> · <a href="/help">Help</a>
         </footer>
       </main>
     </div>

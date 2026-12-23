@@ -10,7 +10,10 @@ try {
     errors = [];
   page.on("pageerror", (e) => errors.push(e.name));
   page.on("console", (m) => {
-    if (m.text().includes("same key") || m.text().includes("hydration failed"))
+    if (
+      m.text().includes("same key") ||
+      /hydration failed|tree hydrated/i.test(m.text())
+    )
       errors.push("render");
   });
   const id = randomUUID(),
@@ -119,6 +122,10 @@ try {
   await scan("Details");
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Transfers", exact: true })
+    .click();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Add folder" }).click();
   assert((await chooser).isMultiple());
@@ -128,7 +135,40 @@ try {
     window.dispatchEvent(e);
   });
   await page.getByText("Install", { exact: true }).click();
+  if (["localhost", "127.0.0.1", "[::1]"].includes(new URL(base).hostname)) {
+    assert.equal(
+      await page
+        .getByRole("link", { name: "Open the live app" })
+        .getAttribute("href"),
+      "https://vaultwoven.vercel.app/",
+    );
+    assert(!(await page.evaluate(() => window.installClicked)));
+    await page.getByRole("button", { name: "Install local copy" }).click();
+  }
   assert(await page.evaluate(() => window.installClicked));
+  await page.evaluate(() => (window.workspaceLoaded = true));
+  await page.locator('nav a[href="#Secure-vault"]').click();
+  const vault = page.frameLocator("iframe.vault-panel");
+  await vault.getByRole("button", { name: "Generate recovery key" }).click();
+  await vault.locator("main code").waitFor();
+  await vault.getByRole("button", { name: "Lock now" }).click();
+  await vault.getByRole("button", { name: "Generate recovery key" }).waitFor();
+  assert(await page.evaluate(() => window.workspaceLoaded));
+  assert.equal(await vault.locator("main code").count(), 0);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.waitForFunction(() => {
+    const rect = document
+      .querySelector("nav [aria-current]")
+      .getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth;
+  });
+  assert.equal(
+    await vault
+      .locator("body")
+      .evaluate((body) => body.scrollWidth <= body.clientWidth),
+    true,
+  );
+
   for (const [width, height] of [
     [360, 800],
     [1280, 900],
@@ -137,7 +177,6 @@ try {
     for (const label of [
       "Library",
       "Photos",
-      "Connections",
       "Transfers",
       "Settings",
       "Shares",
@@ -149,6 +188,28 @@ try {
         .getByRole("link", { name: label, exact: true })
         .click();
       await page.waitForTimeout(150);
+      assert.equal(
+        await page.locator(".connections:visible").count(),
+        label === "Settings" ? 1 : 0,
+      );
+      if (label === "Overview") {
+        assert.equal(await page.locator(".metrics > div").count(), 4);
+        await page
+          .getByText("No photos uploaded in the last 3 days.")
+          .waitFor();
+      }
+      assert.equal(
+        await page.locator("#many").count(),
+        ["Settings", "Transfers"].includes(label) ? 1 : 0,
+      );
+      if (label === "Library")
+        await page
+          .getByLabel("Group by", { exact: true })
+          .selectOption("Folder");
+      if (label === "Photos")
+        assert.equal(await page.locator(".gallery h3").count(), 0);
+      if (label !== "Settings")
+        assert.equal(await page.locator(".maintenance .due").count(), 0);
       const fits = await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       );
@@ -163,6 +224,21 @@ try {
     .getByRole("navigation")
     .getByRole("link", { name: "Library" })
     .click();
+  await page.locator('nav a[href="#Settings"]').click();
+  await page.locator(".maintenance .due").waitFor();
+  await page.locator(".drop").evaluate((el) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["test"], "staged.txt"));
+    el.dispatchEvent(
+      new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }),
+    );
+  });
+  await page.getByRole("button", { name: "Continue to Transfers" }).click();
+  await page.getByRole("button", { name: "Upload", exact: true }).waitFor();
+  assert.match(await page.locator(".file-drop li").innerText(), /staged.txt/);
+  assert.equal(writes, 0);
+  await page.getByRole("button", { name: "Clear selection" }).click();
+  await page.locator('nav a[href="#Library"]').click();
   await page.getByRole("button", { name: /Dark/ }).click();
   await scan("dark Library");
   for (const path of [

@@ -12,11 +12,22 @@ type Props = {
   busy: boolean;
   lock: (v: boolean) => void;
   refresh: () => Promise<void>;
-  download: (i: Item, copy?: boolean) => void;
+  download: (i: Item) => void;
   remove: (ids: number[]) => void;
   preview: (i: Item) => void;
-  copy: boolean;
 };
+function folderOf(item: Item) {
+  const path = pathOf(item);
+  return path.slice(0, Math.max(0, path.lastIndexOf("/")));
+}
+function dayOf(item: Item) {
+  const time = dateOf(item);
+  if (!time) return "";
+  const d = new Date(time);
+  return String(
+    d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(),
+  );
+}
 const media = (i: Item) => /^(image|video)\//.test(i.mime);
 const groups = [
   "All",
@@ -28,13 +39,34 @@ const groups = [
   "Recent",
 ];
 type Private = { tags?: string; fav?: boolean; viewed?: number };
-export function summary(items: Item[]) {
+export function Overview({
+  items,
+  provider,
+  loading,
+}: {
+  items: Item[];
+  provider?: Provider;
+  loading: boolean;
+}) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(tick);
+  }, []);
   const current = latest(items);
   const physical = new Map(items.map((i) => [i.sha, i.size]));
-  const verified = items.reduce((m, i) => Math.max(m, i.verified || 0), 0);
+  const recent = current
+    .filter(
+      (i) =>
+        i.mime?.startsWith("image/") &&
+        i.created &&
+        i.created > now - 72 * 3600000 &&
+        i.created <= now,
+    )
+    .sort((a, b) => b.created! - a.created!);
   return (
     <>
-      <div className="metrics">
+      <div className="metrics overview-metrics">
         {[
           ["Files", current.length],
           [
@@ -53,13 +85,18 @@ export function summary(items: Item[]) {
           </div>
         ))}
       </div>
-      <p>
-        Latest verification ·{" "}
-        {verified
-          ? new Date(verified).toLocaleString()
-          : "No verified transfers yet"}
-      </p>
-      <a href="#Library">Back up or restore files</a>
+      <h1 className="recent-title">Photos uploaded in the last 3 days</h1>
+      {provider && recent.length ? (
+        <div className="gallery">
+          {recent.map((item) => (
+            <Tile key={item.id} item={item} provider={provider}>
+              {null}
+            </Tile>
+          ))}
+        </div>
+      ) : (
+        !loading && <p>No photos uploaded in the last 3 days.</p>
+      )}
     </>
   );
 }
@@ -73,10 +110,9 @@ export default function Browse({
   download,
   remove,
   preview,
-  copy,
 }: Props) {
   const [query, search] = useState(""),
-    [filter, type] = useState("All"),
+    [filter, type] = useState(page === "Photos" ? "Images" : "All"),
     [order, sort] = useState("Newest"),
     [folder, enter] = useState(""),
     [date, when] = useState("");
@@ -128,7 +164,9 @@ export default function Browse({
     }
     return [...paths].sort();
   }, [base]);
-  const filtered = useMemo(
+  const [groupBy, group] = useState("Date");
+  const library = page === "Library";
+  const matches = useMemo(
     () =>
       base
         .filter((i) => {
@@ -176,6 +214,23 @@ export default function Browse({
     move(0);
     mark([]);
   }, [query, folder, date, order, filter, history]);
+  const filtered = useMemo(() => {
+    if (!library) return matches;
+    const buckets = new Map<string, Item[]>();
+    for (const i of matches) {
+      const key = groupBy === "Folder" ? folderOf(i) : dayOf(i);
+      const bucket = buckets.get(key);
+      if (bucket) bucket.push(i);
+      else buckets.set(key, [i]);
+    }
+    return [...buckets.keys()]
+      .sort((a, b) =>
+        groupBy === "Folder" || order === "Oldest"
+          ? a.localeCompare(b)
+          : b.localeCompare(a),
+      )
+      .flatMap((key) => buckets.get(key)!);
+  }, [matches, library, groupBy, order]);
   const chosen = filtered.filter((i) => selected.includes(i.id));
   const canDelete = (i: Item) =>
     !!p.deletePhotos &&
@@ -238,6 +293,8 @@ export default function Browse({
           day: "numeric",
         })
       : "Date unknown";
+  const groupHeading = (i: Item) =>
+    groupBy === "Folder" ? folderOf(i) || "Top level" : heading(i);
   const exports = chosen.length ? chosen : filtered;
   return (
     <div className="browse">
@@ -246,6 +303,22 @@ export default function Browse({
           {trash ? "Trash" : photos ? "Gallery" : "Saved originals"} ·{" "}
           {filtered.length}
         </h2>
+        {library && (
+          <label>
+            Group by{" "}
+            <select
+              aria-label="Group by"
+              value={groupBy}
+              onChange={(e) => {
+                group(e.target.value);
+                move(0);
+              }}
+            >
+              <option>Date</option>
+              <option>Folder</option>
+            </select>
+          </label>
+        )}
         <button disabled={busy} onClick={() => act(refresh)}>
           Rescan storage
         </button>
@@ -288,9 +361,11 @@ export default function Browse({
           value={filter}
           onChange={(e) => type(e.target.value)}
         >
-          {groups.map((g) => (
-            <option key={g}>{g}</option>
-          ))}
+          {groups
+            .filter((g) => !photos || !["Audio", "Documents"].includes(g))
+            .map((g) => (
+              <option key={g}>{g}</option>
+            ))}
         </select>
         <input
           type="date"
@@ -401,9 +476,10 @@ export default function Browse({
       <div className={grid ? "gallery" : "gallery rows"}>
         {rows.map((i, n) => (
           <div className="cell" key={i.id}>
-            {photos && (!n || heading(i) !== heading(rows[n - 1])) && (
-              <h3>{heading(i)}</h3>
-            )}
+            {library &&
+              (!n || groupHeading(i) !== groupHeading(rows[n - 1])) && (
+                <h3>{groupHeading(i)}</h3>
+              )}
             <Tile
               provider={p}
               item={i}
@@ -450,11 +526,7 @@ export default function Browse({
                   Remove extra preview
                 </button>
               )}
-              {copy && (
-                <button disabled={busy} onClick={() => download(i, true)}>
-                  Copy to Telegram
-                </button>
-              )}
+
               <Drawer name={i.name}>
                 <p>
                   {pathOf(i)} · {i.mime} · {heading(i)} {i.offset} ·{" "}
@@ -510,7 +582,7 @@ export default function Browse({
       {!filtered.length && (
         <p role="status">
           {!items.length
-            ? "Your library is empty. Choose files or import an export in Connections."
+            ? "Your library is empty. Add files in Transfers."
             : "No matching files."}
         </p>
       )}

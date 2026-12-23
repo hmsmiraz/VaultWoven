@@ -23,7 +23,9 @@
   border-bottom: 1px solid var(--edge);
   padding: 14px 4%;
   gap: 10px;
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 .workspace > header button,
 .tilebuttons button {
@@ -69,22 +71,33 @@
   background: #4ade80;
   font-weight: 700;
 }
-.workspace > nav a:nth-child(5) {
-  margin-bottom: 16px;
+.workspace h1.recent-title {
+  font-size: 21px;
+  margin: 32px 0 16px;
+}
+.workspace .overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.workspace .overview-metrics > div {
+  min-width: 0;
+}
+@media (max-width: 680px) {
+  .workspace .overview-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .workspace > nav .brand {
   font-size: 21px;
   font-weight: 750;
   letter-spacing: -0.04em;
   margin: 0 0 32px;
-  padding: 0 6px;
+  padding: 0 7px;
   display: flex;
   align-items: center;
   gap: 9px;
 }
-.quick-upload {
-  display: none;
-}
+
 .workspace > main > details,
 .workspace .tile,
 .workspace .connections:not([hidden]),
@@ -116,10 +129,74 @@
 .workspace .tools {
   row-gap: 10px;
 }
-.workspace .drop {
+
+.file-drop {
+  padding: clamp(16px, 3vw, 30px);
+  margin: 24px 0;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+}
+.file-drop h2 {
+  font-size: 19px;
+  margin: 0 0 14px;
+}
+.workspace .file-drop .drop {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 210px;
+  padding: 24px 12px;
+  margin: 0;
   background: transparent;
   color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+  border: 2px dashed #739b83;
+  border-radius: 14px;
 }
+.file-drop .drop > * {
+  pointer-events: none;
+  flex: none;
+}
+.file-drop .drop span,
+.file-drop svg {
+  color: #15803d;
+  font-weight: 700;
+}
+.dark .file-drop .drop span,
+.dark .file-drop svg {
+  color: #4ade80;
+}
+.workspace .file-drop .drop:is(:hover, :focus-visible, [data-dragging="true"]) {
+  background: #4ade8015;
+  border-color: #15803d;
+}
+.file-drop .drop[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.file-drop .submit-files {
+  width: 100%;
+  margin: 12px 0 0;
+  min-height: 46px;
+  background: #15803d;
+  color: white;
+}
+.file-drop ul {
+  max-height: 150px;
+  overflow: auto;
+}
+.file-drop p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.file-drop p:empty {
+  display: none;
+}
+
 .workspace .tile {
   box-shadow: 0 3px 9px #082e1d08;
 }
@@ -237,6 +314,8 @@ nav a:focus-visible,
     width: 222px;
     padding: 24px 16px;
     flex-flow: column;
+    height: 100dvh;
+    overflow-x: hidden;
   }
   .workspace > header > .wordmark,
   .workspace > header > img {
@@ -249,7 +328,7 @@ nav a:focus-visible,
   }
   .workspace > nav a:last-child {
     margin-top: auto;
-    margin-bottom: 38px;
+    margin-bottom: 0;
   }
 }
 @media (max-width: 900px) {
@@ -272,31 +351,17 @@ nav a:focus-visible,
     padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
     scroll-padding-inline: 10px;
   }
-  .workspace > nav a,
-  .workspace > nav a:nth-child(5) {
+  .workspace > nav a {
+    flex: 1 0 86px;
+    box-sizing: border-box;
     scroll-snap-align: center;
     margin: 0;
     flex-direction: column;
     gap: 4px;
     font-size: 12px;
-    padding: 8px 12px;
+    padding: 8px 4px;
   }
-  .quick-upload {
-    display: flex;
-    position: fixed;
-    right: 16px;
-    bottom: calc(86px + env(safe-area-inset-bottom));
-    align-items: center;
-    justify-content: center;
-    width: 52px;
-    height: 52px;
-    background: #15803d;
-    color: white;
-    border: 2px solid #ecfdf3;
-    border-radius: 50%;
-    box-shadow: 0 5px 18px #082e1d44;
-    z-index: 10;
-  }
+
   .workspace > main {
     padding-top: 24px;
     padding-bottom: 155px;
@@ -335,4 +400,61 @@ nav a:focus-visible,
 }
 .workspace > nav a {
   flex-shrink: 0;
+}
+
+.workspace .connections:not([hidden]):has(.backup-controls[hidden]) {
+  display: none;
+}
+
+.transfer-queue {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.vault-panel {
+  display: block;
+  width: 100%;
+  border: 0;
+  min-height: 200px;
+  color-scheme: normal;
+}
+
+.install-choice {
+  box-sizing: border-box;
+  width: min(420px, 92vw);
+  padding: 24px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  color: inherit;
+  background: var(--paper);
+  font: 16px/1.5 system-ui;
+}
+.install-choice::backdrop {
+  background: #02180eb3;
+}
+.install-choice h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.install-choice a {
+  display: block;
+  text-align: center;
+  padding: 12px;
+  border-radius: 10px;
+  background: #15803d;
+  color: white;
+  font-weight: 650;
+  text-decoration: none;
+}
+.install-choice p {
+  opacity: 1;
+  color: var(--muted);
+}
+.workspace > nav a svg {
+  flex: none;
+}
+.workspace > nav a {
+  transition: background-color 0.15s;
 }

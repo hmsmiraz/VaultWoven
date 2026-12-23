@@ -1,7 +1,7 @@
 ﻿import assert from "node:assert/strict";
 import { ZipWriter, Uint8ArrayWriter, TextReader } from "@zip.js/zip.js";
-import { exportBatch } from "./app/imports";
-import { pickerApproved } from "./app/google";
+import { exportBatch } from "../../app/imports";
+import { pickerApproved } from "../../app/google";
 async function test() {
   const z = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
   const path = "Takeout/Google Photos/Family/pic.jpg";

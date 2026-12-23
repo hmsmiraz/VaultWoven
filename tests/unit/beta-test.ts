@@ -1,7 +1,7 @@
 ﻿import { NextRequest } from "next/server";
 import { createHash, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
-import { proxy } from "./proxy";
+import { proxy } from "../../proxy";
 async function check() {
   const code = randomBytes(32).toString("hex");
   process.env.VW_BETA_INVITE_HASHES = createHash("sha256")

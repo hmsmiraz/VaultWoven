@@ -28,7 +28,7 @@ export default function Status() {
       <button onClick={check}>Check again</button>
       <p>
         This check uses no files or connected accounts. Check Telegram and
-        Google access in Connections. The sharing relay accepts up to 4 MiB per
+        Google access in Settings. The sharing relay accepts up to 4 MiB per
         encrypted copy and 64 MiB across active payloads. If full or
         unavailable, download directly or use your device’s share sheet.
       </p>

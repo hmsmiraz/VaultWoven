@@ -97,14 +97,7 @@ export default function Maintenance({
     }
   }
   const last = audit.find((a) => a.action === "Scan");
-  if (!settings)
-    return due && remind ? (
-      <aside className="maintenance">
-        <p className="due">
-          Weekly backup check due. <a href="#Settings">Review backup health</a>
-        </p>
-      </aside>
-    ) : null;
+  if (!settings) return null;
   const size = items.reduce((n, i) => n + i.size, 0);
   const unique = new Map(
     items.flatMap((i) => (i.parts || [i]).map((r) => [r.id, r.size] as const)),
@@ -118,19 +111,16 @@ export default function Maintenance({
         {fmt([...unique.values()].reduce((a, b) => a + b, 0))} referenced
         storage
       </p>
+      {due && remind && (
+        <p className="due">
+          Weekly backup check due. Choose Check all backups to review your
+          files.
+        </p>
+      )}
       <p>
-        {due
-          ? "Weekly check due."
-          : last
-            ? "Last check " + new Date(last.at).toLocaleString()
-            : ""}{" "}
-        Scans read all ordinary backups and may use significant data.{" "}
-        <a
-          href={"/vault?storage=" + (p.key === "local" ? "local" : "telegram")}
-        >
-          Verify encrypted files inside Secure vault
-        </a>
-        .
+        {last ? "Last check " + new Date(last.at).toLocaleString() : ""} Scans
+        read all ordinary backups and may use significant data.{" "}
+        <a href="#Secure-vault">Verify encrypted files inside Secure vault</a>.
       </p>
       <button disabled={busy} onClick={() => check()}>
         Check all backups

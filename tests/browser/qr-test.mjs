@@ -239,9 +239,7 @@ for (const channel of ["chrome", "msedge"]) {
       };
     });
     await p.goto("http://localhost:3000/#Sources");
-    await p
-      .getByRole("heading", { name: "Connected accounts", exact: true })
-      .waitFor();
+    await p.getByRole("heading", { name: "Settings", exact: true }).waitFor();
     const click = (name) =>
       p.getByRole("button", { name, exact: true }).click();
     await click("Connect Telegram");
@@ -278,11 +276,11 @@ for (const channel of ["chrome", "msedge"]) {
     await click("Connect Telegram");
     await click("Find or create private channel");
     await p.getByText("Connected", { exact: true }).first().waitFor();
-    for (const name of ["Shares", "Settings", "Connections"]) {
+    for (const name of ["Shares", "Settings"]) {
       await p.getByRole("link", { name, exact: true }).first().click();
       await p
         .getByRole("heading", {
-          name: name === "Connections" ? "Connected accounts" : name,
+          name,
           exact: true,
         })
         .first()
@@ -290,10 +288,16 @@ for (const channel of ["chrome", "msedge"]) {
     }
     assert.deepEqual(keyErrors, []);
 
+    await p
+      .getByRole("navigation")
+      .getByRole("link", { name: "Transfers", exact: true })
+      .click();
     await click("Upload queue to Telegram");
     await p.getByText(/2 uploaded/).waitFor();
+    await p.getByRole("link", { name: "Overview", exact: true }).click();
+    await p.locator(".gallery .picture img").first().waitFor();
     await p.getByRole("link", { name: "Photos", exact: true }).click();
-    await p.locator(".picture img").first().waitFor();
+    await p.locator(".browse .picture img").first().waitFor();
     assert.equal(
       await p.getByRole("button", { name: "Delete", exact: true }).count(),
       1,
@@ -311,7 +315,7 @@ for (const channel of ["chrome", "msedge"]) {
         media: { type: "photo" },
       };
     });
-    await p.getByRole("link", { name: "Connections", exact: true }).click();
+    await p.getByRole("link", { name: "Settings", exact: true }).click();
     await click("Reconnect");
     await p.getByRole("link", { name: "Photos", exact: true }).click();
     p.once("dialog", (d) => d.accept());
@@ -336,7 +340,7 @@ for (const channel of ["chrome", "msedge"]) {
       "Google popup, cancellation, expiration, batch transfer and deletion passed",
     );
     await p.evaluate(() => (window.oldFile = false));
-    await p.getByRole("link", { name: "Connections" }).click();
+    await p.getByRole("link", { name: "Settings" }).click();
     const { ZipWriter, Uint8ArrayWriter, TextReader } =
       await import("@zip.js/zip.js");
     const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
@@ -354,15 +358,19 @@ for (const channel of ["chrome", "msedge"]) {
     });
     await p.getByText(/4 queued/).waitFor();
     await p.evaluate(() => (window.delay = true));
+    await p
+      .getByRole("navigation")
+      .getByRole("link", { name: "Transfers", exact: true })
+      .click();
     await click("Upload queue to Telegram");
-    await click("Pause");
+    await click("Pause import");
     await p.getByText(/Paused. Keep/).waitFor();
     await p.evaluate(() => {
       window.delay = false;
       window.once = true;
     });
-    await click("Resume");
-    await click("Retry");
+    await click("Resume import");
+    await click("Retry import");
     await p.getByText(/3 uploaded · 1 duplicates/).waitFor();
     console.log(
       channel,
@@ -380,12 +388,17 @@ for (const channel of ["chrome", "msedge"]) {
       ),
     );
     const archive = Buffer.from(await takeout.close());
-    const selectExport = () =>
-      p.locator("#Google-Takeout-files").setInputFiles({
+    const selectExport = async () => {
+      await p
+        .getByRole("navigation")
+        .getByRole("link", { name: "Settings", exact: true })
+        .click();
+      await p.locator("#Google-Takeout-files").setInputFiles({
         name: "takeout.zip",
         mimeType: "application/zip",
         buffer: archive,
       });
+    };
     await selectExport();
     await p.getByText(/2 queued/).waitFor();
     assert.equal(
@@ -394,6 +407,10 @@ for (const channel of ["chrome", "msedge"]) {
       ),
       false,
     );
+    await p
+      .getByRole("navigation")
+      .getByRole("link", { name: "Transfers", exact: true })
+      .click();
     await click("Upload queue to Telegram");
     await p.getByText(/2 uploaded/).waitFor();
     const selected = await p.evaluate(() =>
@@ -406,6 +423,10 @@ for (const channel of ["chrome", "msedge"]) {
     assert.equal(selected[1].related, "Google Takeout/" + album + "sun.jpg");
     await selectExport();
     await p.getByText(/2 queued/).waitFor();
+    await p
+      .getByRole("navigation")
+      .getByRole("link", { name: "Transfers", exact: true })
+      .click();
     await p.getByLabel("Import destination").selectOption("vault");
     const popup = p.waitForEvent("popup");
     await click("Open vault to encrypt");
@@ -450,22 +471,39 @@ for (const channel of ["chrome", "msedge"]) {
       channel,
       "Takeout consent, album, date, sidecar and encrypted vault handoff passed",
     );
-    await p.getByRole("link", { name: "Library", exact: true }).click();
+    await p.getByRole("link", { name: "Transfers", exact: true }).click();
     await p.reload();
     await p.getByText("TELEGRAM CLOUD", { exact: false }).waitFor();
     const choose = () =>
       p
-        .locator("main input[type=file]:not([multiple])")
+        .locator("#single-backup input[type=file]")
         .setInputFiles("public/icon.svg");
     await choose();
     await click("Send to Telegram");
     await p.getByText(/Telegram confirmed message #51/).waitFor();
     await p.reload();
+    await p
+      .getByRole("navigation")
+      .getByRole("link", { name: "Library", exact: true })
+      .click();
     await p.locator("article").filter({ hasText: "icon.svg" }).waitFor();
+    await p
+      .getByRole("navigation")
+      .getByRole("link", { name: "Transfers", exact: true })
+      .click();
     await click("Switch to local storage");
+    await p.getByText("Copy local backups to Telegram").click();
     await click("Copy to Telegram");
     await p.getByText(/Telegram confirmed message #51/).waitFor();
+    await p
+      .getByRole("navigation")
+      .getByRole("link", { name: "Library", exact: true })
+      .click();
     await p.locator("article").filter({ hasText: "local.png" }).waitFor();
+    await p
+      .getByRole("navigation")
+      .getByRole("link", { name: "Transfers", exact: true })
+      .click();
     await p.evaluate(() => (window.shared = true));
     await choose();
     await click("Send to Telegram");

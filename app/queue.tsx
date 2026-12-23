@@ -308,7 +308,7 @@ export function useQueue(
       );
     } catch (e) {
       if ((e as Error).name !== "AbortError")
-        say("Folder access unavailable. Use Choose files.");
+        say("Folder access unavailable. Use Browse files.");
     }
   }
   async function stop(j: Task, state: string) {
@@ -386,38 +386,7 @@ export function useQueue(
           e.target.value = "";
         }}
       />
-      <button
-        disabled={running}
-        onClick={() => document.getElementById("many")?.click()}
-      >
-        Choose files
-      </button>
-      <input
-        hidden
-        id="many"
-        type="file"
-        multiple
-        onChange={(e) => {
-          void add(Array.from(e.target.files || []));
-          e.target.value = "";
-        }}
-      />
-      <div
-        className="drop"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          const files = Array.from(e.dataTransfer.files);
-          if (
-            !running &&
-            files.length &&
-            confirm("Back up " + files.length + " dropped files?")
-          )
-            void add(files, "Drop");
-        }}
-      >
-        Drop files here
-      </div>
+
       <p>
         Keep this tab open. Folder scans run on open and reconnect with read
         permission. Closing the tab stops syncing.

@@ -8,9 +8,9 @@
 !tsconfig.json
 !proxy.ts
 !next.config.js
-!browser-base64.cjs
-!requirements.txt
-!api.py
+!scripts/browser-base64.cjs
+!backend/requirements.txt
+!backend/api.py
 **/.env*
 **/*.pem
 **/*.key

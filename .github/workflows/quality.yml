@@ -80,16 +80,16 @@ jobs:
         run: |
           mkdir -p .local
           printf '%s' "$VW_PASSWORD" > .local/key
-          uv run api.py > .local/api.log 2>&1 &
+          uv run backend/api.py > .local/api.log 2>&1 &
           npm run dev > .local/web.log 2>&1 &
           curl --retry 35 --retry-delay 2 --retry-connrefused -fsS -H 'X-Vault: local' http://127.0.0.1:8100/files || { tail .local/api.log; exit 1; }
           curl --retry 35 --retry-delay 2 --retry-connrefused -fsS http://localhost:3000/api/health || { tail .local/web.log; exit 1; }
           curl -fsS http://localhost:3000/ > /dev/null
-      - run: uv run vault-api-test.py
+      - run: uv run backend/vault-api-test.py
       - run: npm run test:launch
-      - run: node library-test.mjs
-      - run: node qr-test.mjs
-      - run: node smoke.mjs
+      - run: node tests/browser/library-test.mjs
+      - run: node tests/browser/qr-test.mjs
+      - run: node tests/browser/smoke.mjs
       - run: npm run test:vault
       - run: npm run test:shares
 
@@ -105,13 +105,13 @@ jobs:
           node-version: 24
       - name: Build and start isolated Compose stack
         run: |
-          node docker-env.mjs
+          node scripts/docker-env.mjs
           docker compose --env-file .env.docker up --build --wait --wait-timeout 120
       - name: Verify web, PostgreSQL restore and encrypted relay readiness
         env:
           VW_TEST_DISPOSABLE: "1"
         run: |
-          node docker-test.mjs
+          node scripts/docker-test.mjs
           docker compose --env-file .env.docker images
       - name: Report service failures
         if: failure()

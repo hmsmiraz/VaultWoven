@@ -69,7 +69,7 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       const redirect = (token) =>
         Response.redirect(
-          new URL("/?inbox=" + token + "#Library", self.location.origin),
+          new URL("/?inbox=" + token + "#Transfers", self.location.origin),
           303,
         );
       if (

@@ -14,7 +14,8 @@ export default function Inbox({
     const token = new URLSearchParams(location.search).get("inbox");
     if (!token || requested.current) return;
     requested.current = true;
-    history.replaceState(history.state, "", "/#Library");
+    history.replaceState(history.state, "", "/#Transfers");
+    window.dispatchEvent(new Event("hashchange"));
     const channel = new MessageChannel();
     channel.port1.onmessage = (e) => set(e.data);
     if (!navigator.serviceWorker?.controller) set([]);

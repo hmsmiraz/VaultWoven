@@ -1,16 +1,17 @@
 {
   "private": true,
   "scripts": {
-    "lint": "oxlint app *.ts *.mjs public/sw.js --deny-warnings",
-    "format:check": "prettier --check app *.mjs *.ts next.config.js public/sw.js tsconfig.json",
+    "lint": "oxlint app tests scripts backend/server.mjs proxy.ts public/sw.js --deny-warnings",
+    "format:check": "prettier --check app tests scripts backend/server.mjs proxy.ts next.config.js public/sw.js tsconfig.json",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:launch": "node --import tsx beta-test.ts && node launch-test.mjs",
+    "test:launch": "node --import tsx tests/unit/beta-test.ts && node tests/browser/launch-test.mjs",
+    "dev:backend": "node backend/server.mjs",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
-    "test": "node --import tsx engine-test.ts && node --import tsx vault-test.ts && node --import tsx imports-test.ts",
-    "test:browser": "node library-test.mjs && node qr-test.mjs && node smoke.mjs",
-    "test:vault": "node vault-browser-test.mjs",
-    "test:shares": "node share-test.mjs"
+    "test": "node --import tsx tests/unit/engine-test.ts && node --import tsx tests/unit/vault-test.ts && node --import tsx tests/unit/imports-test.ts",
+    "test:browser": "node tests/browser/library-test.mjs && node tests/browser/qr-test.mjs && node tests/browser/smoke.mjs",
+    "test:vault": "node tests/browser/vault-browser-test.mjs",
+    "test:shares": "node tests/browser/share-test.mjs"
   },
   "dependencies": {
     "@mtcute/web": "^0.32.9",

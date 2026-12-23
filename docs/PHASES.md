@@ -47,7 +47,7 @@ Open Secure vault from the Library. Check the destination before creating a vaul
 
 ### Verification
 
-Run npm test, npm run build, npm run test:vault and node qr-test.mjs with the dev server running. With local PostgreSQL running, uv run vault-api-test.py uses a temporary table. Checks cover multipart recovery, wrong credentials, missing and damaged parts, stale writes, envelope and IV checks, malicious filenames, manual and idle locks, separate ZIP credentials, Chrome to Edge recovery and simulated provider traffic. This is an internal implementation review. Independent security audit and live Telegram vault acceptance remain open.
+Run npm test, npm run build, npm run test:vault and node tests/browser/qr-test.mjs with the dev server running. With local PostgreSQL running, uv run backend/vault-api-test.py uses a temporary table. Checks cover multipart recovery, wrong credentials, missing and damaged parts, stale writes, envelope and IV checks, malicious filenames, manual and idle locks, separate ZIP credentials, Chrome to Edge recovery and simulated provider traffic. This is an internal implementation review. Independent security audit and live Telegram vault acceptance remain open.
 
 For live acceptance, connect a private test channel. Open Secure vault, save the recovery key offline and add a non-sensitive photo plus a file larger than 4 MiB. Check Telegram for opaque .bin documents without source names or thumbnails. Run Verify backup. Lock and try a wrong passphrase. In a fresh profile reconnect the same channel and use the saved key to set a new passphrase. Export a decrypted copy and compare its SHA-256 to the original. Keep both originals throughout. Use only the automated fixtures for corruption tests.
 
@@ -73,7 +73,7 @@ Settings includes account controls, source status, usage, parallel jobs, ordinar
 
 ### Acceptance
 
-Run npm test and npm run build. Start both development services and run npm run test:shares, npm run test:vault, node library-test.mjs and node qr-test.mjs. The share test uses synthetic source data and the local PostgreSQL relay. It cleans up its own test links. It covers wrong password, competing final authorizations, exact recipient bytes, expiry, revocation, payload purge, simulated quota exhaustion, direct download, the settings scan and incoming share confirmation. Engine fixtures exercise missing objects and reject an incorrect source before repair. Native OS share sheets, notification delivery, live Telegram repair and hosted cross-device links require environment-specific acceptance. Safari remains deferred.
+Run npm test and npm run build. Start both development services and run npm run test:shares, npm run test:vault, node tests/browser/library-test.mjs and node tests/browser/qr-test.mjs. The share test uses synthetic source data and the local PostgreSQL relay. It cleans up its own test links. It covers wrong password, competing final authorizations, exact recipient bytes, expiry, revocation, payload purge, simulated quota exhaustion, direct download, the settings scan and incoming share confirmation. Engine fixtures exercise missing objects and reject an incorrect source before repair. Native OS share sheets, notification delivery, live Telegram repair and hosted cross-device links require environment-specific acceptance. Safari remains deferred.
 
 ## Phase 6 — Google and Apple Photos imports
 
@@ -91,7 +91,7 @@ ZIP contents are inspected before transfer. Unsafe archives are rejected. Encryp
 
 ### Acceptance
 
-Run npm test, node qr-test.mjs and npm run build. The browser suite substitutes provider responses in isolated Chrome and Edge profiles. It covers the Shares and Settings key regression, cancellation, access expiry, permission and quota errors, Apple ZIP handling, retry, duplicate content, Takeout album and date metadata, and encrypted handoff. No live Google approval, real device Apple selection or iOS Safari result is inferred from simulations. Safari remains future scope by owner request.
+Run npm test, node tests/browser/qr-test.mjs and npm run build. The browser suite substitutes provider responses in isolated Chrome and Edge profiles. It covers the Shares and Settings key regression, cancellation, access expiry, permission and quota errors, Apple ZIP handling, retry, duplicate content, Takeout album and date metadata, and encrypted handoff. No live Google approval, real device Apple selection or iOS Safari result is inferred from simulations. Safari remains future scope by owner request.
 
 ## Phase 7 — Installable app, accessibility and launch checks
 

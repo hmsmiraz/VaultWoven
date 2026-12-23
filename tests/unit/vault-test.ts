@@ -1,6 +1,12 @@
 ﻿import assert from "node:assert/strict";
-import { hash, isVault, type Item, type Provider } from "./app/storage";
-import { strong, recoveryCode, unbase, open, subkey } from "./app/vault/crypto";
+import { hash, isVault, type Item, type Provider } from "../../app/storage";
+import {
+  strong,
+  recoveryCode,
+  unbase,
+  open,
+  subkey,
+} from "../../app/vault/crypto";
 import {
   create,
   add,
@@ -8,7 +14,7 @@ import {
   restore,
   verify,
   chunkSize,
-} from "./app/vault/store";
+} from "../../app/vault/store";
 async function main() {
   Object.defineProperty(navigator, "locks", {
     value: { request: (_: string, fn: () => unknown) => fn() },

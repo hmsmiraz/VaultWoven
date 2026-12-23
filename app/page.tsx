@@ -6,18 +6,18 @@ import {
   FolderOpen,
   Images,
   ArrowLeftRight,
-  Plug,
   LockKeyhole,
   Share2,
   Trash2,
   Settings,
-  Upload,
 } from "lucide-react";
+import FileDrop from "./file-drop";
+import VaultPanel from "./vault/panel";
 import Inbox from "./inbox";
 import Maintenance from "./maintenance";
 import { remember, removed } from "./health";
 import Shares from "./shares";
-import Browse, { summary } from "./browse";
+import Browse, { Overview } from "./browse";
 import { useQueue } from "./queue";
 import {
   put,
@@ -27,6 +27,8 @@ import {
   snapshot,
   locked,
   purgePhotos,
+  latest,
+  pathOf,
 } from "./engine";
 import Photos from "./photos";
 import Account from "./account";
@@ -37,7 +39,6 @@ const icons = [
   FolderOpen,
   Images,
   ArrowLeftRight,
-  Plug,
   LockKeyhole,
   Share2,
   Trash2,
@@ -48,7 +49,6 @@ const pages = [
   "Library",
   "Photos",
   "Transfers",
-  "Sources",
   "Secure vault",
   "Shares",
   "Trash",
@@ -66,8 +66,8 @@ export default function Home() {
   const [jobs, history] = useState<(Item & { state: string })[]>([]);
   useEffect(() => {
     const navigate = () =>
-      location.hash === "#Secure-vault"
-        ? location.replace("/vault")
+      ["#Sources", "#Connections"].includes(location.hash)
+        ? location.replace("#Settings")
         : go(
             pages.find((p) => p.replace(" ", "-") === location.hash.slice(1)) ||
               "Library",
@@ -113,9 +113,16 @@ export default function Home() {
     void refresh(false);
   }, [provider]);
   useEffect(() => {
-    document
-      .querySelector("nav [aria-current]")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    window.scrollTo(0, 0);
+    const active = document.querySelector("nav [aria-current]");
+    const nav = active?.parentElement;
+    if (!nav || !active) return;
+    const reveal = () =>
+      active.scrollIntoView({ block: "nearest", inline: "center" });
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    return () => observer.disconnect();
   }, [page]);
   const queue = useQueue(provider, () => refresh(false));
   function select(p?: Provider) {
@@ -275,9 +282,7 @@ export default function Home() {
       <header>
         <img src="/icon.svg" width="40" alt="" />
         <strong className="wordmark">VaultWoven</strong>
-        <strong className="context">
-          {page === "Sources" ? "Connections" : page}
-        </strong>
+        <strong className="context">{page}</strong>
         <span />
         <Install />
         <button
@@ -299,115 +304,79 @@ export default function Home() {
           return (
             <a
               key={p}
-              href={
-                p === "Secure vault"
-                  ? "/vault?storage=" +
-                    (provider === local ? "local" : "telegram")
-                  : "#" + p.replace(" ", "-")
-              }
+              href={"#" + p.replace(" ", "-")}
               aria-current={page === p ? "page" : undefined}
             >
               <Icon size={19} aria-hidden="true" />
-              {p === "Sources" ? "Connections" : p}
+              {p}
             </a>
           );
         })}
       </nav>
-      {provider && (
-        <button
-          className="quick-upload"
-          disabled={busy || queue.running}
-          aria-label="Choose a file to back up"
-          onClick={() => document.getElementById("mobile-file")?.click()}
-        >
-          <Upload aria-hidden="true" />
-        </button>
-      )}
-      <input
-        id="mobile-file"
-        hidden
-        type="file"
-        onChange={(e) => {
-          const chosen = e.target.files?.[0];
-          e.target.value = "";
-          if (chosen) {
-            pick(chosen);
-            location.hash = "Library";
-            setTimeout(
-              () =>
-                document
-                  .getElementById("single-backup")
-                  ?.scrollIntoView({ block: "center" }),
-              100,
-            );
-          }
-        }}
-      />
       <main id="workspace" tabIndex={-1}>
-        <small>
-          ● &nbsp;{" "}
-          {provider === local
-            ? "LOCAL ONLY · TELEGRAM OFF"
-            : provider
-              ? "TELEGRAM CLOUD"
-              : "SETUP"}
-        </small>
-        <h1>
-          {page === "Library"
-            ? "Your library"
-            : page === "Sources"
-              ? "Connected accounts"
-              : page}
-        </h1>
-        {!provider && page === "Library" && (
-          <p>
-            Connect Telegram to use your private channel. Uploads are paused.
-          </p>
+        {page === "Secure vault" &&
+          (provider ? (
+            <VaultPanel
+              key={"vault:" + provider.key}
+              local={provider === local}
+              dark={dark}
+            />
+          ) : (
+            <>
+              <h1>Secure vault</h1>
+              <p>
+                Connect Telegram in <a href="#Settings">Settings</a> to open
+                your vault.
+              </p>
+            </>
+          ))}
+        {page !== "Overview" && page !== "Secure vault" && (
+          <>
+            <small>
+              ● &nbsp;
+              {provider === local
+                ? "LOCAL ONLY · TELEGRAM OFF"
+                : provider
+                  ? "TELEGRAM CLOUD"
+                  : "SETUP"}
+            </small>
+            <h1>{page === "Library" ? "Your library" : page}</h1>
+          </>
         )}
+        {!provider &&
+          ["Library", "Photos", "Transfers", "Trash"].includes(page) && (
+            <p>
+              Open <a href="#Settings">account settings</a> to choose your
+              backup destination.
+            </p>
+          )}
         {provider === local && page === "Library" && (
-          <p>
-            Files saved here stay on this computer. Connect Telegram to send
-            them to your channel.
-          </p>
-        )}
-        {page === "Library" && (
-          <p>
-            <a href="#Sources">
-              {cloud
-                ? "Manage Telegram and import photos →"
-                : "Connect Telegram and import photos →"}
-            </a>
-          </p>
+          <p>Files saved here stay on this computer.</p>
         )}
         <div
           className="connections"
-          hidden={
-            page !== "Sources" &&
-            page !== "Settings" &&
-            page !== "Overview" &&
-            !!provider
-          }
+          hidden={page !== "Settings" && page !== "Transfers"}
         >
-          <Account
-            disabled={busy || queue.running}
-            select={(p) => {
-              if (p) {
-                sessionStorage.channelKey = p.key;
-                localStorage.telegramPreferred = "yes";
-              } else {
-                sessionStorage.removeItem("channelKey");
-                localStorage.removeItem("telegramPreferred");
-              }
-              connect(p);
-              select(
-                p ||
-                  (["localhost", "127.0.0.1"].includes(location.hostname)
-                    ? local
-                    : undefined),
-              );
-            }}
-          />
-          <>
+          <div hidden={page !== "Settings"}>
+            <Account
+              disabled={busy || queue.running}
+              select={(p) => {
+                if (p) {
+                  sessionStorage.channelKey = p.key;
+                  localStorage.telegramPreferred = "yes";
+                } else {
+                  sessionStorage.removeItem("channelKey");
+                  localStorage.removeItem("telegramPreferred");
+                }
+                connect(p);
+                select(
+                  p ||
+                    (["localhost", "127.0.0.1"].includes(location.hostname)
+                      ? local
+                      : undefined),
+                );
+              }}
+            />
             {cloud && provider === local && (
               <button
                 disabled={busy || queue.running}
@@ -416,15 +385,29 @@ export default function Home() {
                 Use Telegram channel
               </button>
             )}
-            <Photos
-              target={provider === cloud ? cloud : undefined}
-              busy={busy || queue.running}
-              lock={lock}
-              importFile={queue.importFile}
-            />
-          </>
+          </div>
+          <Photos
+            transfers={page === "Transfers"}
+            target={provider === cloud ? cloud : undefined}
+            busy={busy || queue.running}
+            lock={lock}
+            importFile={queue.importFile}
+          />
         </div>
-        {provider && (
+        <FileDrop
+          key={"drop:" + (provider?.key || "setup")}
+          page={page}
+          disabled={busy || queue.running}
+          destination={
+            provider
+              ? provider === local
+                ? "this computer"
+                : "Telegram"
+              : undefined
+          }
+          add={queue.add}
+        />
+        {provider && page !== "Overview" && (
           <Maintenance
             key={"maintenance:" + provider.key}
             p={provider}
@@ -437,29 +420,25 @@ export default function Home() {
             workers={queue.changeWorkers}
           />
         )}
-        {page === "Settings" && queue.overview}
-        <Inbox
-          add={queue.add}
-          disabled={!provider || busy || queue.running}
-          destination={provider === local ? "local" : "Telegram"}
-        />
-        {warning && <p role="alert">{warning}</p>}
-        {refreshing && (
+        <div hidden={page !== "Transfers"}>
+          <Inbox
+            add={queue.add}
+            disabled={!provider || busy || queue.running}
+            destination={provider === local ? "local" : "Telegram"}
+          />
+        </div>
+        {page !== "Secure vault" && warning && <p role="alert">{warning}</p>}
+        {page !== "Secure vault" && refreshing && (
           <p role="status">Reading and checking the remote library…</p>
         )}
         {page === "Overview" && (
-          <>
-            {summary(items)}
-            {queue.overview}
-          </>
+          <Overview
+            items={items}
+            provider={provider}
+            loading={refreshing || !!warning}
+          />
         )}
-        {page === "Library" && provider && (
-          <details open>
-            <summary>Folder and bulk backup</summary>
-            {queue.tools}
-          </details>
-        )}{" "}
-        {page === "Library" && provider && (
+        {page === "Transfers" && provider && (
           <section id="single-backup">
             <b>Back up a file</b>
             <p>
@@ -518,12 +497,12 @@ export default function Home() {
             )}
           </section>
         )}
-        {["Photos", "Library", "Trash"].includes(page) && (
+        {["Photos", "Library", "Trash", "Transfers"].includes(page) && (
           <p role="status">{msg}</p>
         )}
         {provider && ["Library", "Photos", "Trash"].includes(page) && (
           <Browse
-            key={provider.key + page}
+            key={"browse:" + page + ":" + provider.key}
             p={provider}
             page={page}
             items={items}
@@ -533,10 +512,32 @@ export default function Home() {
             download={transfer}
             remove={removePhotos}
             preview={removePreview}
-            copy={provider === local && !!cloud}
           />
         )}
-        {page === "Transfers" && provider && queue.transfers}{" "}
+        {page === "Transfers" &&
+          provider === local &&
+          cloud &&
+          items.length > 0 && (
+            <details>
+              <summary>Copy local backups to Telegram</summary>
+              {latest(items).map((i) => (
+                <article key={i.id}>
+                  {pathOf(i)}{" "}
+                  <button
+                    disabled={busy || queue.running}
+                    onClick={() => transfer(i, true)}
+                  >
+                    Copy to Telegram
+                  </button>
+                </article>
+              ))}
+            </details>
+          )}
+        {page === "Transfers" && provider && (
+          <fieldset className="transfer-queue" disabled={busy}>
+            {queue.transfers}
+          </fieldset>
+        )}{" "}
         {page === "Transfers" && (
           <>
             <button
@@ -571,10 +572,12 @@ export default function Home() {
           ) : (
             <p>Connect a storage account to share backups.</p>
           ))}
-        <footer>
-          <a href="/privacy">Privacy</a> · <a href="/help">Help</a> ·{" "}
-          <a href="/status">Service status</a>
-        </footer>
+        {page !== "Overview" && (
+          <footer>
+            <a href="/privacy">Privacy</a> · <a href="/help">Help</a> ·{" "}
+            <a href="/status">Service status</a>
+          </footer>
+        )}
       </main>
     </div>
   );

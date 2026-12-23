@@ -48,7 +48,7 @@ export default function Incoming({
         p.onmessage = async (e) => {
           if (e.data === "finish") {
             busy(false);
-            progress("Import session ended. Review results in Connections.");
+            progress("Import session ended. Review results in Settings.");
             return;
           }
           try {

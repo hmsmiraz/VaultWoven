@@ -11,10 +11,10 @@ import {
   original,
   latest,
   db,
-} from "./app/engine";
-import { clean } from "./app/restore";
-import type { Item, Provider } from "./app/storage";
-import type { Task } from "./app/engine";
+} from "../../app/engine";
+import { clean } from "../../app/restore";
+import type { Item, Provider } from "../../app/storage";
+import type { Task } from "../../app/engine";
 async function test() {
   if (!navigator.locks)
     Object.defineProperty(navigator, "locks", {
@@ -95,7 +95,7 @@ async function test() {
   await assert.rejects(original(p, result.items[1]), /corrupt/);
   last.file = goodLast;
   part.file = goodPart;
-  const { scanHealth, repair, remember } = await import("./app/health");
+  const { scanHealth, repair, remember } = await import("../../app/health");
   await remember(p, result);
   const lost = result.items[1].parts![1].id;
   saved.delete(lost);

@@ -37,7 +37,7 @@ for (const channel of ["chrome", "msedge"]) {
     page.on("pageerror", (e) => console.error(e.message));
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto("http://localhost:3000/");
+      await page.goto("http://localhost:3000/#Transfers");
       await page.getByText("＋ Choose file", { exact: true }).waitFor();
       assert(await page.locator("header button").count());
       assert(!/[\u0980-\u09ff]/.test(await page.locator("body").innerText()));
@@ -52,7 +52,6 @@ for (const channel of ["chrome", "msedge"]) {
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       await page.getByRole("link", { name: "Settings" }).click();
       await page.getByRole("button", { name: "Connect Telegram" }).waitFor();
-      await page.getByRole("link", { name: "Connections" }).click();
       assert.equal(await page.getByPlaceholder("App API ID").count(), 0);
       assert.equal(await page.locator(".provider").count(), 3);
       assert(
@@ -72,7 +71,7 @@ for (const channel of ["chrome", "msedge"]) {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
-      await page.getByRole("link", { name: "Library" }).click();
+      await page.getByRole("link", { name: "Transfers" }).click();
     }
     if (channel === "chrome") {
       await page
@@ -81,6 +80,10 @@ for (const channel of ["chrome", "msedge"]) {
       await page.getByText("Save on this computer only").click();
       await page.getByText(/Saved locally only/).waitFor();
     }
+    await page
+      .getByRole("navigation")
+      .getByRole("link", { name: "Library", exact: true })
+      .click();
     await page.reload();
     const download = page.waitForEvent("download");
     await page

@@ -5,12 +5,13 @@
 .github
 node_modules
 .next
-*.py
-*.mjs
+backend/
+tests/
+docs/
+scripts/*.mjs
 *.tsbuildinfo
-*-test.ts
-requirements.*
 Dockerfile
 compose.yaml
 .dockerignore
 AGENTS.md
+SS/

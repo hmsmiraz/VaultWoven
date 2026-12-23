@@ -5,3 +5,5 @@ node_modules/
 *.tsbuildinfo
 __pycache__/
 next-env.d.ts
+
+desktop.ini

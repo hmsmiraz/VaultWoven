@@ -73,6 +73,10 @@ try {
   assert.equal(await entry.getData(new TextWriter()), "9999");
   await zip.close();
   console.log("10,000 rows, pagination, filtered ZIP checks passed");
+  await p
+    .getByRole("navigation")
+    .getByRole("link", { name: "Transfers", exact: true })
+    .click();
   await p.locator("#many").setInputFiles([
     {
       name: "new.bin",
@@ -85,6 +89,11 @@ try {
       buffer: Buffer.from("backup"),
     },
   ]);
+  await click("Upload");
+  await p
+    .getByRole("navigation")
+    .getByRole("link", { name: "Library", exact: true })
+    .click();
   await p.getByPlaceholder(/Search files/).fill(".bin");
   await p.getByText(/Saved originals · 2$/).waitFor();
   await click("Select page");
@@ -138,7 +147,16 @@ try {
     window.showDirectoryPicker = async () => folder;
   });
   p.once("dialog", (d) => d.accept());
+  await p
+    .getByRole("navigation")
+    .getByRole("link", { name: "Transfers", exact: true })
+    .click();
   await click("Add folder");
+  await p
+    .getByRole("navigation")
+    .getByRole("link", { name: "Library", exact: true })
+    .click();
+
   await p.getByText(/Saved originals · 10003/).waitFor();
   await p.evaluate(async () => {
     const folder = await (

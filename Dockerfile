@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 FROM python:3.13-alpine AS api-build
 WORKDIR /srv
-COPY requirements.txt .
+COPY backend/requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip pip install --no-compile --target=/runtime -r requirements.txt
-COPY api.py /runtime/
+COPY backend/api.py /runtime/
 
 FROM python:3.13-alpine AS api
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

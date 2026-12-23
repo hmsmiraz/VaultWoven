@@ -20,11 +20,13 @@ type Progress = {
   destination?: string;
 };
 export default function Photos({
+  transfers,
   target,
   busy,
   lock,
   importFile,
 }: {
+  transfers: boolean;
   target?: Provider;
   busy: boolean;
   lock: (b: boolean) => void;
@@ -130,7 +132,7 @@ export default function Photos({
           skipped: next.skipped,
         });
         status("Consent needed");
-        say("Review the destination and files before uploading.");
+        say("Review the destination and files in Transfers before uploading.");
         return;
       }
       if (!target || !queue || !batch)
@@ -267,79 +269,84 @@ export default function Photos({
           onError={() => setGoogle("Unavailable")}
         />
       )}
-      <div className="provider">
-        <img src="/google-photos.png" alt="" />
-        <div>
-          <strong>Google Photos</strong>
-          <p>
-            {allowed
-              ? "Select up to 128 MiB for review in this tab or use an export."
-              : "Direct selection awaits approval. Export Google Photos from "}
-            {!allowed && (
-              <a
-                href="https://takeout.google.com/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Google Takeout
-              </a>
-            )}
-          </p>
-          {allowed && (
+      <div hidden={transfers}>
+        <div className="provider">
+          <img src="/google-photos.png" alt="" />
+          <div>
+            <strong>Google Photos</strong>
             <p>
+              {allowed
+                ? "Select up to 128 MiB for review in this tab or use an export."
+                : "Direct selection awaits approval. Export Google Photos from "}
+              {!allowed && (
+                <a
+                  href="https://takeout.google.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Google Takeout
+                </a>
+              )}
+            </p>
+            {allowed && (
+              <p>
+                <a
+                  href="https://myaccount.google.com/connections"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Manage Google access
+                </a>
+              </p>
+            )}
+            <em data-ok={google === "Imported"}>
+              {!allowed &&
+              ["Consent needed", "Disconnected"].includes(google) &&
+              queue?.batch.source !== "Google Takeout"
+                ? "Export required"
+                : google}
+            </em>
+          </div>
+          <div className="actions import-actions">
+            {allowed && (
+              <button
+                disabled={busy || !!queue}
+                onClick={() => run("Google Photos")}
+              >
+                Connect Google Photos
+              </button>
+            )}
+            {chooser("Google Takeout", false, "Import Takeout ZIP")}
+            {chooser("Google Takeout", true, "Takeout folder")}
+          </div>
+        </div>
+        <div className="provider">
+          <img src="/apple-photos.png" alt="" />
+          <div>
+            <strong>Apple Photos</strong>
+            <p>
+              Select media or download unmodified originals from{" "}
               <a
-                href="https://myaccount.google.com/connections"
+                href="https://www.icloud.com/photos/"
                 target="_blank"
                 rel="noreferrer"
               >
-                Manage Google access
+                iCloud Photos
               </a>
+              . Include sidecar files if available.
             </p>
-          )}
-          <em data-ok={google === "Imported"}>
-            {!allowed &&
-            ["Consent needed", "Disconnected"].includes(google) &&
-            queue?.batch.source !== "Google Takeout"
-              ? "Export required"
-              : google}
-          </em>
-        </div>
-        <div className="actions import-actions">
-          {allowed && (
-            <button
-              disabled={busy || !!queue}
-              onClick={() => run("Google Photos")}
-            >
-              Connect Google Photos
-            </button>
-          )}
-          {chooser("Google Takeout", false, "Import Takeout ZIP")}
-          {chooser("Google Takeout", true, "Takeout folder")}
+            <em data-ok={apple === "Imported"}>{apple}</em>
+          </div>
+          <div className="actions import-actions">
+            {chooser("Apple Photos", false, "Import from Apple Photos")}
+            {chooser("Apple Photos", true, "Apple export folder")}
+          </div>
         </div>
       </div>
-      <div className="provider">
-        <img src="/apple-photos.png" alt="" />
-        <div>
-          <strong>Apple Photos</strong>
-          <p>
-            Select media or download unmodified originals from{" "}
-            <a
-              href="https://www.icloud.com/photos/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              iCloud Photos
-            </a>
-            . Include sidecar files if available.
-          </p>
-          <em data-ok={apple === "Imported"}>{apple}</em>
-        </div>
-        <div className="actions import-actions">
-          {chooser("Apple Photos", false, "Import from Apple Photos")}
-          {chooser("Apple Photos", true, "Apple export folder")}
-        </div>
-      </div>
-      <div className="backup-controls">
+      <div
+        className="backup-controls"
+        hidden={transfers && !queue && !active && !message && !results.length}
+      >
         {link && (
           <p>
             Select your media and press Done.{" "}
@@ -353,82 +360,95 @@ export default function Photos({
             <strong>
               {batch.source} · {batch.jobs.length - queue.index} queued
             </strong>
-            <progress
-              aria-label="Import progress"
-              value={queue.index}
-              max={batch.jobs.length}
-            />
-            <p>
-              {queue.index} of {batch.jobs.length} processed ·{" "}
-              {queue.duplicates} duplicates · {queue.skipped} skipped ·{" "}
-              {batch.jobs.some((j) => j.size === undefined)
-                ? "Google does not provide total size before download"
-                : fmt(batch.jobs.reduce((n, j) => n + (j.size || 0), 0))}
-            </p>
-            <details>
-              <summary>Review selected files</summary>
-              <ul>
-                {batch.jobs.map((j, i) => (
-                  <li key={i}>
-                    {j.path} {j.size !== undefined && fmt(j.size)}{" "}
-                    {j.related && " · paired with " + j.related}{" "}
-                    {j.captured &&
-                      " · " + new Date(j.captured).toLocaleDateString()}
-                  </li>
-                ))}
-              </ul>
-            </details>
-            <p>
-              {target
-                ? "Private Telegram channel · VaultWoven • Private photos · " +
-                  (target.accountName || "Telegram")
-                : "Connect Telegram or switch to your Telegram library to upload."}
-            </p>
-            <label className="consent">
-              Destination{" "}
-              <select
-                aria-label="Import destination"
-                value={encrypted ? "vault" : "ordinary"}
-                disabled={busy || !!queue.destination}
-                onChange={(e) => encrypt(e.target.value === "vault")}
-              >
-                <option value="ordinary">Ordinary Library · unencrypted</option>
-                <option value="vault">Secure vault · encrypted</option>
-              </select>
-            </label>
+            {!transfers && (
+              <p>
+                <a href="#Transfers">Review and upload in Transfers</a>
+              </p>
+            )}
+            <div hidden={!transfers}>
+              <progress
+                aria-label="Import progress"
+                value={queue.index}
+                max={batch.jobs.length}
+              />
+              <p>
+                {queue.index} of {batch.jobs.length} processed ·{" "}
+                {queue.duplicates} duplicates · {queue.skipped} skipped ·{" "}
+                {batch.jobs.some((j) => j.size === undefined)
+                  ? "Google does not provide total size before download"
+                  : fmt(batch.jobs.reduce((n, j) => n + (j.size || 0), 0))}
+              </p>
+              <details>
+                <summary>Review selected files</summary>
+                <ul>
+                  {batch.jobs.map((j, i) => (
+                    <li key={i}>
+                      {j.path} {j.size !== undefined && fmt(j.size)}{" "}
+                      {j.related && " · paired with " + j.related}{" "}
+                      {j.captured &&
+                        " · " + new Date(j.captured).toLocaleDateString()}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <p>
+                {target
+                  ? "Private Telegram channel · VaultWoven • Private photos · " +
+                    (target.accountName || "Telegram")
+                  : "Connect Telegram or switch to your Telegram library to upload."}
+              </p>
+              <label className="consent">
+                Destination{" "}
+                <select
+                  aria-label="Import destination"
+                  value={encrypted ? "vault" : "ordinary"}
+                  disabled={busy || !!queue.destination}
+                  onChange={(e) => encrypt(e.target.value === "vault")}
+                >
+                  <option value="ordinary">
+                    Ordinary Library · unencrypted
+                  </option>
+                  <option value="vault">Secure vault · encrypted</option>
+                </select>
+              </label>
+              {!busy && (
+                <>
+                  <button disabled={!target} onClick={() => run("upload")}>
+                    {paused
+                      ? "Resume import"
+                      : error
+                        ? "Retry import"
+                        : encrypted
+                          ? "Open vault to encrypt"
+                          : "Upload queue to Telegram"}
+                  </button>
+                  {error && queue.index < batch.jobs.length && (
+                    <button
+                      onClick={() => {
+                        result(
+                          batch.jobs[queue.index].path + " · skipped by user",
+                        );
+                        setQueue({
+                          ...queue,
+                          index: queue.index + 1,
+                          skipped: queue.skipped + 1,
+                        });
+                        fail(false);
+                        say("Item skipped. Continue the remaining queue.");
+                      }}
+                    >
+                      Skip this item
+                    </button>
+                  )}
+                </>
+              )}{" "}
+            </div>{" "}
             {!busy && (
               <>
-                <button disabled={!target} onClick={() => run("upload")}>
-                  {paused
-                    ? "Resume"
-                    : error
-                      ? "Retry"
-                      : encrypted
-                        ? "Open vault to encrypt"
-                        : "Upload queue to Telegram"}
-                </button>
-                {error && queue.index < batch.jobs.length && (
-                  <button
-                    onClick={() => {
-                      result(
-                        batch.jobs[queue.index].path + " · skipped by user",
-                      );
-                      setQueue({
-                        ...queue,
-                        index: queue.index + 1,
-                        skipped: queue.skipped + 1,
-                      });
-                      fail(false);
-                      say("Item skipped. Continue the remaining queue.");
-                    }}
-                  >
-                    Skip this item
-                  </button>
-                )}
                 <button className="outline" onClick={clear}>
                   Clear queue
                 </button>
-                {batch.revoke && (
+                {!transfers && batch.revoke && (
                   <button
                     onClick={async () => {
                       try {
@@ -453,14 +473,16 @@ export default function Photos({
           </>
         )}
         {active === "upload" ? (
-          <button
-            onClick={() => {
-              hold.current = true;
-              say("Pausing after this file…");
-            }}
-          >
-            Pause
-          </button>
+          transfers ? (
+            <button
+              onClick={() => {
+                hold.current = true;
+                say("Pausing after this file…");
+              }}
+            >
+              Pause import
+            </button>
+          ) : null
         ) : (
           active && (
             <button className="outline" onClick={() => stop.current?.abort()}>
@@ -479,7 +501,7 @@ export default function Photos({
             </ul>
           </details>
         )}
-        <p>
+        <p hidden={transfers}>
           Only selected files are copied, up to 128 MiB each. Quality and
           metadata depend on the supplied files. Keep this tab open. No
           continuous sync or source deletion.

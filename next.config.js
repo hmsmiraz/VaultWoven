@@ -43,7 +43,7 @@
     rules: {
       "**/@fuman/utils/encodings/base64.js": {
         condition: "browser",
-        loaders: ["./browser-base64.cjs"],
+        loaders: ["./scripts/browser-base64.cjs"],
       },
     },
   },
