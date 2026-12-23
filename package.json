@@ -3,7 +3,7 @@
   "scripts": {
     "lint": "oxlint app *.ts *.mjs public/sw.js --deny-warnings",
     "format:check": "prettier --check app *.mjs *.ts next.config.js public/sw.js tsconfig.json",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test:launch": "node --import tsx beta-test.ts && node launch-test.mjs",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
