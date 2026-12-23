@@ -8,7 +8,7 @@
   "/google-photos.png",
   "/telegram.svg",
 ];
-const shell = "vw-shell-v1";
+const shell = "vw-shell-v2";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     (async () => {

@@ -1,21 +1,21 @@
 ﻿body {
-  background: #ecfdf3;
-  color: #082e1d;
+  background: var(--vw-ice);
+  color: var(--vw-navy);
 }
 .workspace {
   --paper: #fff;
-  --muted: #375c49;
-  --edge: #d4e7dc;
-  background: #f5fbf7;
-  color: #082e1d;
+  --muted: #3c6070;
+  --edge: #cde4ed;
+  background: var(--vw-ice);
+  color: var(--vw-navy);
   min-height: 100dvh;
 }
 .workspace.dark {
-  --paper: #102d22;
-  --muted: #c0decd;
-  --edge: #345844;
-  background: #081f17;
-  color: #ecfdf3;
+  --paper: #102f40;
+  --muted: #bddbe7;
+  --edge: #305364;
+  background: #061b27;
+  color: var(--vw-ice);
   color-scheme: dark;
 }
 .workspace > header {
@@ -46,8 +46,8 @@
   letter-spacing: -0.025em;
 }
 .workspace > nav {
-  background: #082e1d;
-  color: #ecfdf3;
+  background: var(--vw-navy);
+  color: var(--vw-ice);
   gap: 5px;
   z-index: 12;
   position: fixed;
@@ -55,7 +55,7 @@
   box-sizing: border-box;
 }
 .workspace > nav a {
-  color: #ecfdf3;
+  color: var(--vw-ice);
   display: flex;
   align-items: center;
   gap: 13px;
@@ -64,11 +64,11 @@
   font-weight: 550;
 }
 .workspace > nav a:hover {
-  background: #174930;
+  background: #114355;
 }
 .workspace > nav a[aria-current] {
-  color: #082e1d;
-  background: #4ade80;
+  color: var(--vw-navy);
+  background: var(--vw-cyan);
   font-weight: 700;
 }
 .workspace h1.recent-title {
@@ -81,6 +81,16 @@
 }
 .workspace .overview-metrics > div {
   min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  color: var(--muted);
+}
+.workspace .overview-metrics strong {
+  color: var(--vw-teal);
+  font-variant-numeric: tabular-nums;
+}
+.workspace.dark .overview-metrics strong {
+  color: var(--vw-cyan);
 }
 @media (max-width: 680px) {
   .workspace .overview-metrics {
@@ -117,7 +127,8 @@
 .workspace > main > section {
   margin-block: 20px;
   background:
-    radial-gradient(ellipse at 100% 15%, #15803d, transparent 65%), #082e1d;
+    radial-gradient(ellipse at 100% 15%, var(--vw-teal), transparent 65%),
+    var(--vw-navy);
   padding: clamp(20px, 3vw, 36px);
 }
 .workspace > main > section b {
@@ -125,6 +136,46 @@
 }
 .workspace .gallerybar {
   margin-top: 30px;
+}
+.workspace .gallerybar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 0 12px;
+  background: var(--paper);
+  color: var(--muted);
+  border: 1px solid var(--edge);
+}
+.workspace .gallerybar select {
+  margin: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--edge);
+  border-radius: 0 9px 9px 0;
+  padding: 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.workspace select,
+.workspace select option {
+  background-color: var(--paper);
+  color: var(--vw-navy);
+}
+.workspace.dark select,
+.workspace.dark select option {
+  color: var(--vw-ice);
+}
+.workspace .gallerybar select,
+.workspace select option:checked {
+  background-color: var(--vw-cyan);
+  color: var(--vw-navy);
+}
+.workspace .gallerybar label:focus-within {
+  outline: 2px solid var(--vw-teal);
+  outline-offset: 3px;
+}
+.workspace.dark .gallerybar label:focus-within {
+  outline-color: var(--vw-cyan);
 }
 .workspace .tools {
   row-gap: 10px;
@@ -155,7 +206,7 @@
   color: var(--muted);
   font-size: 16px;
   font-weight: 400;
-  border: 2px dashed #739b83;
+  border: 2px dashed #688fa0;
   border-radius: 14px;
 }
 .file-drop .drop > * {
@@ -164,16 +215,16 @@
 }
 .file-drop .drop span,
 .file-drop svg {
-  color: #15803d;
+  color: var(--vw-teal);
   font-weight: 700;
 }
 .dark .file-drop .drop span,
 .dark .file-drop svg {
-  color: #4ade80;
+  color: var(--vw-cyan);
 }
 .workspace .file-drop .drop:is(:hover, :focus-visible, [data-dragging="true"]) {
-  background: #4ade8015;
-  border-color: #15803d;
+  background: #67e8f915;
+  border-color: var(--vw-teal);
 }
 .file-drop .drop[aria-disabled="true"] {
   cursor: not-allowed;
@@ -182,7 +233,7 @@
   width: 100%;
   margin: 12px 0 0;
   min-height: 46px;
-  background: #15803d;
+  background: var(--vw-teal);
   color: white;
 }
 .file-drop ul {
@@ -198,7 +249,7 @@
 }
 
 .workspace .tile {
-  box-shadow: 0 3px 9px #082e1d08;
+  box-shadow: 0 3px 9px #0b263508;
 }
 .workspace .tilebuttons {
   gap: 6px;
@@ -233,8 +284,8 @@ header:has(.offline) {
   left: 12px;
   top: -200px;
   padding: 12px;
-  background: #ecfdf3;
-  color: #082e1d;
+  background: var(--vw-ice);
+  color: var(--vw-navy);
   z-index: 50;
 }
 .skip:focus {
@@ -254,7 +305,7 @@ header:has(.offline) {
   overflow-wrap: anywhere;
 }
 .drawer::backdrop {
-  background: #03170ec0;
+  background: #031724c0;
 }
 .drawer > div {
   box-sizing: border-box;
@@ -285,25 +336,25 @@ span {
   opacity: 1;
 }
 small {
-  color: #126636;
+  color: var(--vw-teal);
 }
 .dark small,
 section small {
-  color: #72ed9f;
+  color: var(--vw-cyan);
 }
 .workspace .tileinfo small {
   color: var(--muted);
 }
 :focus-visible,
 label:has(input:focus-visible) {
-  outline: 3px solid #0069cf;
+  outline: 3px solid var(--vw-teal);
   outline-offset: 3px;
   box-shadow: 0 0 0 3px white;
 }
 nav a:focus-visible,
 .dark :focus-visible {
-  outline-color: #4ade80;
-  box-shadow: 0 0 0 3px #082e1d;
+  outline-color: var(--vw-cyan);
+  box-shadow: 0 0 0 3px var(--vw-navy);
 }
 @media (min-width: 901px) {
   .workspace {
@@ -396,7 +447,7 @@ nav a:focus-visible,
   flex-wrap: wrap;
 }
 .workspace > main > section label {
-  color: #082e1d;
+  color: var(--vw-navy);
 }
 .workspace > nav a {
   flex-shrink: 0;
@@ -432,7 +483,7 @@ nav a:focus-visible,
   font: 16px/1.5 system-ui;
 }
 .install-choice::backdrop {
-  background: #02180eb3;
+  background: #031724b3;
 }
 .install-choice h2 {
   margin: 0;
@@ -443,7 +494,7 @@ nav a:focus-visible,
   text-align: center;
   padding: 12px;
   border-radius: 10px;
-  background: #15803d;
+  background: var(--vw-teal);
   color: white;
   font-weight: 650;
   text-decoration: none;

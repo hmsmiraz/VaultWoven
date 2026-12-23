@@ -71,7 +71,7 @@ export async function proxy(req: NextRequest) {
   if (path.startsWith("/api/"))
     return NextResponse.json({ state: "invite required" }, { status: 403 });
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VaultWoven private beta</title><style>body{background:#ecfdf3;color:#082e1d;font:16px system-ui}main{margin:12vh auto;padding:24px;max-width:28rem}input,button{box-sizing:border-box;width:100%;padding:14px;margin:10px 0;border-radius:10px;font:inherit}button{background:#15803d;color:white}</style><main><h1>VaultWoven private beta</h1>${path === "/invite" ? "<p role=alert>Invite not recognized.</p>" : ""}<form method="post" action="/invite"><label>Invite code<input type="password" autocomplete="off" name="invite" maxlength="256" required></label><button>Continue</button></form><a href="/privacy">Privacy</a></main></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VaultWoven private beta</title><style>body{background:#F0F9FF;color:#0B2635;font:16px system-ui}main{margin:12vh auto;padding:24px;max-width:28rem}input,button{box-sizing:border-box;width:100%;padding:14px;margin:10px 0;border-radius:10px;font:inherit}button{background:#0E7490;color:white}</style><main><h1>VaultWoven private beta</h1>${path === "/invite" ? "<p role=alert>Invite not recognized.</p>" : ""}<form method="post" action="/invite"><label>Invite code<input type="password" autocomplete="off" name="invite" maxlength="256" required></label><button>Continue</button></form><a href="/privacy">Privacy</a></main></html>`,
     {
       status: 403,
       headers: {
