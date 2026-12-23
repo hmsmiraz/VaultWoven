@@ -1,4 +1,4 @@
-﻿name: Quality and release
+name: Quality and release
 on:
   pull_request:
   push:
@@ -13,7 +13,7 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -26,6 +26,41 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - run: npm run build
+
+  browsers:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ephemeral-ci-only
+        ports:
+          - 55432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      TELEGRAM_API_ID: "12345"
+      TELEGRAM_API_HASH: "00000000000000000000000000000000"
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: local-test
+      VW_PASSWORD: ephemeral-ci-only
+    steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -34,53 +69,40 @@ jobs:
           node-version: 26
           cache: npm
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
       - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm audit --audit-level=high
-      - run: npm run build
-      - name: Browser and accessibility tests with isolated test credentials
-        shell: pwsh
-        env:
-          TELEGRAM_API_ID: "12345"
-          TELEGRAM_API_HASH: "00000000000000000000000000000000"
-          NEXT_PUBLIC_GOOGLE_CLIENT_ID: local-test
+      - name: Install Edge alongside Chrome
         run: |
-          $db = Start-Process node -ArgumentList 'server.mjs' -WindowStyle Hidden -PassThru
-          $web = Start-Process node -ArgumentList 'node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1' -WindowStyle Hidden -PassThru
-          try {
-            $ready = $false
-            foreach ($attempt in 1..90) {
-              try {
-                Invoke-WebRequest http://127.0.0.1:8100/files -Headers @{'X-Vault'='local'} | Out-Null
-                Invoke-WebRequest http://localhost:3000/api/health | Out-Null
-                $ready = $true
-                break
-              } catch { Start-Sleep -Seconds 2 }
-            }
-            if (!$ready) { throw 'Local services failed to start' }
-            uv run vault-api-test.py
-            if ($LASTEXITCODE) { throw 'Database checks failed' }
-            foreach ($suite in 'test:launch','test:browser','test:vault','test:shares') {
-              npm run $suite
-              if ($LASTEXITCODE) { throw "$suite failed" }
-            }
-          } finally {
-            Stop-Process -Id $web.Id,$db.Id -ErrorAction SilentlyContinue
-          }
+          google-chrome --version
+          npx playwright-core install msedge
+      - name: Start isolated local services
+        run: |
+          mkdir -p .local
+          printf '%s' "$VW_PASSWORD" > .local/key
+          uv run api.py > .local/api.log 2>&1 &
+          npm run dev > .local/web.log 2>&1 &
+          curl --retry 35 --retry-delay 2 --retry-connrefused -fsS -H 'X-Vault: local' http://127.0.0.1:8100/files || { tail .local/api.log; exit 1; }
+          curl --retry 35 --retry-delay 2 --retry-connrefused -fsS http://localhost:3000/api/health || { tail .local/web.log; exit 1; }
+          curl -fsS http://localhost:3000/ > /dev/null
+      - run: uv run vault-api-test.py
+      - run: npm run test:launch
+      - run: node library-test.mjs
+      - run: node qr-test.mjs
+      - run: node smoke.mjs
+      - run: npm run test:vault
+      - run: npm run test:shares
 
   deploy:
-    needs: [quality, secrets]
+    needs: [quality, secrets, browsers]
     if: vars.VERCEL_PROJECT_ID != '' && vars.VERCEL_ORG_ID != '' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'push' && 'production' || 'preview' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
       - name: Deploy verified revision
