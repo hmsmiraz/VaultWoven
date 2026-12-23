@@ -15,15 +15,28 @@ export default function Account({
   const phone = useRef(""),
     codeHash = useRef(""),
     abort = useRef<AbortController | null>(null);
-  const [configured, configure] = useState(false);
+  const resumed = useRef(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState("");
   useEffect(() => {
-    configure(Boolean(sessionStorage.vwId && sessionStorage.vwHash));
+    sessionStorage.removeItem("vwId");
+    sessionStorage.removeItem("vwHash");
+    if (
+      !resumed.current &&
+      sessionStorage.channelKey &&
+      localStorage.telegramPreferred
+    ) {
+      resumed.current = true;
+      void run("resume");
+    }
   }, []);
-  const enabled =
-    configured ||
-    (process.env.NEXT_PUBLIC_TG_ENABLED === "true" &&
-      process.env.NEXT_PUBLIC_TG_ID &&
-      process.env.NEXT_PUBLIC_TG_HASH);
+  function dismiss() {
+    abort.current?.abort();
+    image("");
+    phone.current = "";
+    codeHash.current = "";
+    dialog.current?.close();
+  }
   async function run(action: string, value = "") {
     lock(true);
     say("");
@@ -33,18 +46,33 @@ export default function Account({
       const { connect, library } = await import("./telegram");
       const tg = connect();
       if (action === "logout") {
-        select();
         await tg.logOut();
+        select();
         sessionStorage.removeItem("vwId");
         sessionStorage.removeItem("vwHash");
+        set("start");
+        setName("");
+        dismiss();
         location.reload();
+        return;
+      }
+      if (action === "resume") {
+        await tg.getMe();
+        const existing = await library(false);
+        if (existing.key !== sessionStorage.channelKey)
+          throw Error("channel changed");
+        setName(existing.accountName || "Telegram");
+        select(existing);
+        set("ready");
         return;
       }
       if (action === "library") {
         const p = await navigator.locks.request("vaultwoven-library", () =>
           library(true),
         );
+        setName(p.accountName || "Telegram");
         select(p);
+        dialog.current?.close();
         set("ready");
         return;
       }
@@ -57,18 +85,27 @@ export default function Account({
           return;
         }
       } else if (action === "qr") {
-        const renderer = await import("qrcode");
+        const renderer = (await import("qrcode")).default;
         await tg.signInQr({
           abortSignal: controller.signal,
           onUrlUpdated: (url) => {
-            renderer.toDataURL(url).then((src) => {
-              if (!controller.signal.aborted) image(src);
-            });
+            renderer
+              .toDataURL(url, { width: 256, margin: 4 })
+              .then((src) => {
+                if (!controller.signal.aborted) image(src);
+              })
+              .catch(() => {
+                say("QR rendering failed. Retry or use your phone number.");
+                controller.abort();
+              });
           },
         });
       } else if (action === "phone") {
         phone.current = value;
-        const result = await tg.sendCode({ phone: value });
+        const result = await tg.sendCode({
+          phone: value,
+          abortSignal: controller.signal,
+        });
         if ("phoneCodeHash" in result) {
           codeHash.current = result.phoneCodeHash;
           set("code");
@@ -79,13 +116,17 @@ export default function Account({
           phone: phone.current,
           phoneCodeHash: codeHash.current,
           phoneCode: value,
+          abortSignal: controller.signal,
         });
       } else if (action === "password") await tg.checkPassword(value);
+      controller.signal.throwIfAborted();
       set("library");
     } catch (e) {
       const detail = String(e);
       if (controller.signal.aborted) return;
-      if (action === "logout")
+      if (detail.includes("unavailable"))
+        say("Telegram is unavailable on this site. Try again later.");
+      else if (action === "logout")
         say(
           "Sign-out failed. Terminate this session in Telegram Settings → Devices.",
         );
@@ -97,10 +138,17 @@ export default function Account({
         say("Telegram rejected that entry. Check it and retry.");
       else if (detail.includes("FLOOD"))
         say("Telegram rate limit reached. Wait before retrying.");
-      else if (action === "library")
+      else if (action === "resume") {
+        set("start");
+        say(
+          "Could not reconnect to the previous private channel. Connect Telegram again.",
+        );
+      } else if (action === "library")
         say(
           "Could not confirm one private, owner-only library. Check for duplicate channels and verify access.",
         );
+      else if (action === "qr")
+        say("QR login failed. Retry or sign in with your phone number.");
       else say("Connection failed. Check Telegram and try again.");
     } finally {
       controller.abort();
@@ -108,125 +156,141 @@ export default function Account({
       lock(false);
     }
   }
+  const ready = step === "ready";
+  const fields: Record<string, string> = {
+    phone: "Phone with country code",
+    code: "Verification code",
+    password: "Two-step password",
+  };
+  function open() {
+    dialog.current?.showModal();
+    if (!ready) void run("start");
+  }
   return (
-    <section>
-      <b>Telegram account</b>
-      <p>
-        VaultWoven uses the Telegram API. Your browser connects directly to
-        Telegram. Cloud files are not end-to-end encrypted.
-      </p>
-      {!enabled ? (
-        <details>
-          <summary>Connect Telegram</summary>
-          <p>
-            App setup for this tab. Register an application at{" "}
-            <a
-              target="_blank"
-              rel="noreferrer"
-              href="https://my.telegram.org/apps"
-            >
-              my.telegram.org
-            </a>{" "}
-            and review the{" "}
-            <a
-              href="https://core.telegram.org/api/terms"
-              target="_blank"
-              rel="noreferrer"
-            >
-              API terms
-            </a>{" "}
-            before testing.
-          </p>
+    <>
+      <div className="provider">
+        <img src="/telegram.svg" alt="" />
+        <div>
+          <strong>Telegram</strong>
+          <p>{ready ? name : "Private backup destination"}</p>
+          <em data-ok={ready}>
+            {busy ? "Connecting…" : ready ? "Connected" : "Not connected"}
+          </em>
+        </div>
+        <div className="actions">
+          {ready ? (
+            <>
+              <button disabled={busy || disabled} onClick={() => run("resume")}>
+                Reconnect
+              </button>
+              <button
+                className="outline"
+                disabled={busy || disabled}
+                onClick={() => run("logout")}
+              >
+                Disconnect
+              </button>
+            </>
+          ) : (
+            <button disabled={disabled || busy} onClick={open}>
+              Connect Telegram
+            </button>
+          )}
+        </div>
+        {!dialog.current?.open && message && <p role="alert">{message}</p>}
+      </div>
+      <dialog
+        ref={dialog}
+        className="tg-dialog"
+        aria-labelledby="tg-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          dismiss();
+        }}
+      >
+        <img width="44" src="/telegram.svg" alt="" />
+        <h2 id="tg-title">Connect Telegram</h2>
+        {fields[step] && !qr && (
           <form
+            key={step}
             onSubmit={(e) => {
               e.preventDefault();
-              const values = new FormData(e.currentTarget);
-              sessionStorage.vwId = values.get("id");
-              sessionStorage.vwHash = values.get("hash");
-              configure(true);
-              run("start");
+              const f = e.currentTarget;
+              const v = String(new FormData(f).get("value"));
+              f.reset();
+              void run(step, v);
             }}
           >
             <input
-              name="id"
-              placeholder="App API ID"
+              name="value"
               required
-              pattern="[1-9][0-9]*"
+              disabled={busy}
+              type={
+                step === "password"
+                  ? "password"
+                  : step === "phone"
+                    ? "tel"
+                    : "text"
+              }
+              autoComplete={step === "code" ? "one-time-code" : "off"}
+              aria-label={fields[step]}
+              placeholder={fields[step]}
             />
-            <input
-              name="hash"
-              type="password"
-              autoComplete="off"
-              required
-              placeholder="App API hash"
-              pattern="[a-fA-F0-9]{32}"
-            />
-            <button disabled={disabled}>Connect Telegram</button>
-          </form>
-        </details>
-      ) : (
-        <fieldset disabled={disabled || busy}>
-          {step === "start" && (
-            <button onClick={() => run("start")}>Connect Telegram</button>
-          )}
-          {["phone", "password", "code"].includes(step) && (
-            <form
-              key={step}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const v = String(new FormData(form).get("value"));
-                form.reset();
-                run(step, v);
-              }}
-            >
-              <input
-                required
-                name="value"
-                autoComplete="off"
-                type={step === "password" ? "password" : "text"}
-                placeholder={
-                  step === "phone"
-                    ? "Phone with country code"
-                    : step === "code"
-                      ? "Verification code"
-                      : "Two-step password"
-                }
-              />
-              <button>Continue</button>
-            </form>
-          )}
-          {step === "phone" && (
-            <button onClick={() => run("qr")}>Use QR code</button>
-          )}
-          {step === "code" && (
-            <button onClick={() => set("phone")}>Change number</button>
-          )}
-          {step === "library" && (
-            <>
-              <p>
-                Scan your chats for the private VaultWoven library and create a
-                private, owner-only channel if missing.
-              </p>
-              <button onClick={() => run("library")}>
-                Find or create private channel
+            <button disabled={busy}>Continue</button>
+            {step === "phone" && (
+              <button
+                disabled={busy}
+                type="button"
+                className="outline"
+                onClick={() => run("qr")}
+              >
+                Use QR code
               </button>
-            </>
-          )}
-          {step === "ready" && <p>Connected · Private channel ready</p>}
-          {["library", "ready"].includes(step) && (
-            <button onClick={() => run("logout")}>Sign out of Telegram</button>
-          )}
-        </fieldset>
-      )}
-      {qr && (
-        <>
-          <p>Scan from Telegram → Settings → Devices</p>
-          <img alt="Telegram login QR" src={qr} />
-          <button onClick={() => abort.current?.abort()}>Cancel</button>
-        </>
-      )}
-      <p role="status">{busy ? "Connecting…" : message}</p>
-    </section>
+            )}
+            {step === "code" && (
+              <button
+                disabled={busy}
+                type="button"
+                onClick={() => set("phone")}
+              >
+                Change number
+              </button>
+            )}
+          </form>
+        )}
+        {qr && (
+          <>
+            <p>Scan from Telegram → Settings → Devices</p>
+            <img alt="Telegram login QR" src={qr} />
+            <button onClick={() => abort.current?.abort()}>
+              Use phone instead
+            </button>
+          </>
+        )}
+        {step === "library" && (
+          <>
+            <p>
+              Allow VaultWoven to find or create your private, owner-only
+              channel? Backups go directly to Telegram cloud storage and are not
+              end-to-end encrypted.
+            </p>
+            <button disabled={busy} onClick={() => run("library")}>
+              Find or create private channel
+            </button>
+            <button
+              disabled={busy}
+              className="outline"
+              onClick={() => run("logout")}
+            >
+              Disconnect
+            </button>
+          </>
+        )}
+        <p role="status">{busy && !qr ? "Connecting…" : message}</p>
+        <button className="outline" onClick={dismiss}>
+          Cancel
+        </button>
+      </dialog>
+    </>
   );
 }

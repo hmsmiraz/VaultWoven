@@ -1,0 +1,10 @@
+.local
+.env*
+*.pdf
+.git
+node_modules
+.next
+api.py
+server.mjs
+*.mjs
+AGENTS.md

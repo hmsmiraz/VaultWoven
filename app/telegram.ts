@@ -3,9 +3,11 @@ import type { Provider, Item } from "./storage";
 
 let client: TelegramClient | undefined;
 export function connect() {
+  if (!process.env.NEXT_PUBLIC_TG_ID || !process.env.NEXT_PUBLIC_TG_HASH)
+    throw Error("unavailable");
   return (client ??= new TelegramClient({
-    apiId: Number(sessionStorage.vwId || process.env.NEXT_PUBLIC_TG_ID),
-    apiHash: sessionStorage.vwHash || process.env.NEXT_PUBLIC_TG_HASH!,
+    apiId: Number(process.env.NEXT_PUBLIC_TG_ID),
+    apiHash: process.env.NEXT_PUBLIC_TG_HASH!,
     storage: "vaultwoven-tg",
     logLevel: 0,
   }));
@@ -48,12 +50,47 @@ export async function library(create: boolean): Promise<Provider> {
   await validate();
   const source = id;
   const check = validate;
+  const previewText = (item: Item) =>
+    "VaultWoven · Photo #" +
+    item.remote +
+    " · " +
+    item.name.replace(/[\r\n]+/g, " ").trim();
+  async function thumbnail(original: File) {
+    const bitmap = await createImageBitmap(original);
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const jpeg = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(Error("preview"))),
+        "image/jpeg",
+        0.9,
+      ),
+    );
+    return jpeg.size < 200000
+      ? new File([jpeg], "thumb.jpg", { type: "image/jpeg" })
+      : undefined;
+  }
   return {
     key: "tg:" + id,
+    accountName: user.displayName || user.username || "Telegram",
     async list() {
       await validate();
       const files: Item[] = [];
+      const previews = new Map<string, number>();
       for await (const m of tg.iterHistory(id)) {
+        if (
+          m.media?.type === "photo" &&
+          m.text.startsWith("VaultWoven · Photo #") &&
+          (m.sender.id === id || m.sender.id === user.id)
+        )
+          previews.set(m.text, m.id);
         if (
           !m.text.startsWith("VW1 ") ||
           !m.media ||
@@ -71,9 +108,14 @@ export async function library(create: boolean): Promise<Provider> {
             Number.isSafeInteger(i.size) &&
             /^[a-f0-9]{64}$/.test(i.sha)
           )
-            files.push({ ...i, remote: m.id });
+            files.push({
+              ...i,
+              created: i.created ?? m.date?.getTime(),
+              remote: m.id,
+            });
         } catch {}
       }
+      for (const i of files) i.preview = previews.get(previewText(i));
       return files;
     },
     async save(file, i) {
@@ -81,14 +123,90 @@ export async function library(create: boolean): Promise<Provider> {
       i.source = source;
       const caption = "VW1 " + JSON.stringify(i);
       if (caption.length > 1000) throw Error("filename");
+      const thumb = i.mime.startsWith("image/")
+        ? await thumbnail(file).catch(() => undefined)
+        : undefined;
       const message = await tg.sendMedia(
         id,
         InputMedia.document(
           new File([file], file.name, { type: "application/octet-stream" }),
-          { fileName: file.name, caption },
+          {
+            fileName: file.name,
+            thumb,
+            caption: {
+              text: caption,
+              entities: [
+                {
+                  _: "messageEntitySpoiler",
+                  offset: 0,
+                  length: caption.length,
+                },
+              ],
+            },
+          },
         ),
       );
       i.remote = message.id;
+    },
+    async deletePhotos(items, previewOnly = false) {
+      const ids = items.map((i) => i.remote!);
+      if (
+        !items.length ||
+        items.length > 100 ||
+        new Set(ids).size !== ids.length ||
+        ids.some((n) => !Number.isSafeInteger(n) || n <= 0)
+      )
+        throw Error("selection");
+      await validate();
+      const messages = await tg.getMessages(id, ids);
+      for (const i of items) {
+        const m = messages.find((m) => m?.id === i.remote);
+        if (
+          !m?.media ||
+          m.chat.id !== id ||
+          !m.text.startsWith("VW1 ") ||
+          (m.sender.id !== id && m.sender.id !== user.id)
+        )
+          throw Error("untrusted message");
+        const original = JSON.parse(m.text.slice(4));
+        if (
+          original.v !== 1 ||
+          original.source !== id ||
+          original.id !== i.id ||
+          original.sha !== i.sha ||
+          original.name !== i.name ||
+          original.mime !== i.mime ||
+          !i.mime.startsWith("image/")
+        )
+          throw Error("changed");
+      }
+      const linked = items.filter((i) => i.preview);
+      if (linked.length) {
+        const posts = await tg.getMessages(
+          id,
+          linked.map((i) => i.preview!),
+        );
+        for (const i of linked) {
+          const post = posts.find((p) => p?.id === i.preview);
+          if (!post) continue;
+          if (
+            post.chat.id !== id ||
+            post.media?.type !== "photo" ||
+            post.text !== previewText(i) ||
+            (post.sender.id !== id && post.sender.id !== user.id)
+          )
+            throw Error("changed preview");
+          ids.push(post.id);
+        }
+      }
+      await validate();
+      const targets = previewOnly ? ids.slice(items.length) : ids;
+      if (
+        !targets.length ||
+        (previewOnly && targets.some((n) => items.some((i) => i.remote === n)))
+      )
+        throw Error("missing preview");
+      await tg.deleteMessagesById(id, targets);
     },
     async read(i) {
       await check();

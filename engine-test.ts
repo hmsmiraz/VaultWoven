@@ -1,0 +1,99 @@
+﻿import "fake-indexeddb/auto";
+import assert from "node:assert/strict";
+import {
+  put,
+  get,
+  processTask,
+  edit,
+  block,
+  uuid,
+  snapshot,
+  original,
+  latest,
+  db,
+} from "./app/engine";
+import { clean } from "./app/restore";
+import type { Item, Provider } from "./app/storage";
+import type { Task } from "./app/engine";
+async function test() {
+  if (!navigator.locks)
+    Object.defineProperty(navigator, "locks", {
+      value: { request: (_: string, f: () => unknown) => f() },
+    });
+  const saved = new Map<string, { row: Item; file: File }>();
+  const p: Provider = {
+    key: "demo",
+    async save(file, row) {
+      assert(!saved.has(row.id));
+      saved.set(row.id, { row: structuredClone(row), file });
+    },
+    async list() {
+      return [...saved.values()].reverse().map((o) => structuredClone(o.row));
+    },
+    async read(i) {
+      return saved.get(i.id)!.file;
+    },
+  };
+  async function stage(path: string, body: BlobPart) {
+    const file = new File([body], path.split("/").pop()!);
+    const j: Task = {
+      id: uuid(),
+      path,
+      size: file.size,
+      created: Date.now(),
+      modified: file.lastModified,
+      origin: "test",
+      done: 0,
+      state: "Queued",
+    };
+    await put("files", "demo/" + j.id, file);
+    return j;
+  }
+  const data = new Uint8Array(block + 17).fill(99);
+  const j = await stage("first/file.png", data);
+  const control = { stop: "" };
+  await processTask(p, j, control, (r) => {
+    if (r.state === "Uploading" && r.done === block) control.stop = "Paused";
+  });
+  assert.equal(saved.size, 1);
+  assert.equal((await snapshot(p)).items.length, 0);
+  const next = await get<Task>("queue", "demo/" + j.id);
+  await processTask(p, next!, {}, () => {});
+  assert.equal(saved.size, 3);
+  for (const folder of ["second", "third"])
+    await processTask(p, await stage(folder + "/file.png", data), {}, () => {});
+  assert.equal(saved.size, 5);
+  const d = await db();
+  await d.clear("cache");
+  d.close();
+  let result = await snapshot(p);
+  assert.equal(result.warnings, 0);
+  assert.equal(result.items.length, 3);
+  assert.deepEqual(
+    new Uint8Array(await (await original(p, result.items[1])).arrayBuffer()),
+    data,
+  );
+  await processTask(p, await stage("first/file.png", "changed"), {}, () => {});
+  result = await snapshot(p);
+  assert.equal(result.items.length, 4);
+  assert.equal(latest(result.items).length, 3);
+  const changed = result.items[0];
+  await edit(p, [changed], (r) => ({ ...r, trashed: Date.now() }));
+  assert.equal(latest((await snapshot(p)).items).length, 2);
+  const trashed = (await snapshot(p)).items[0];
+  await edit(p, [trashed], (r) => ({ ...r, trashed: undefined }));
+  assert.equal(latest((await snapshot(p)).items).length, 3);
+  const last = [...saved.values()].at(-1)!;
+  last.file = new File(["bad"], "bad");
+  const fallback = await snapshot(p, true);
+  assert.equal(fallback.warnings, 1);
+  assert(fallback.items[0].trashed);
+  const part = [...saved.values()][0];
+  part.file = new File(["bad"], "bad");
+  await assert.rejects(original(p, result.items[1]), /corrupt/);
+  assert.equal(clean("../../a/../x.png"), "a/x.png");
+  console.log(
+    "Interrupted multipart resume, deduplication, versions, empty cache, trash restore, corruption and path safety passed",
+  );
+}
+test();

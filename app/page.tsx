@@ -1,8 +1,19 @@
 ﻿"use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import Browse, { summary } from "./browse";
+import { useQueue } from "./queue";
+import {
+  put,
+  processTask,
+  type Task,
+  original,
+  snapshot,
+  locked,
+  purgePhotos,
+} from "./engine";
 import Photos from "./photos";
 import Account from "./account";
-import { local, hash, record, type Item, type Provider } from "./storage";
+import { local, record, type Item, type Provider } from "./storage";
 
 const pages = [
   "Overview",
@@ -34,47 +45,89 @@ export default function Home() {
     navigate();
     window.addEventListener("hashchange", navigate);
     theme(localStorage.theme === "dark");
-    if (["127.0.0.1", "localhost"].includes(location.hostname))
+    if (
+      !localStorage.telegramPreferred &&
+      ["127.0.0.1", "localhost"].includes(location.hostname)
+    )
       useProvider(local);
     navigator.serviceWorker?.register("/sw.js").catch(() => {});
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
-  useEffect(() => {
+  const reads = useRef(0);
+  const [warning, warn] = useState("");
+  const [refreshing, spin] = useState(false);
+  async function refresh(force = true) {
     if (!provider) return;
-    let active = true;
-    provider
-      .list()
-      .then((data) => {
-        if (active)
-          list((current) => [
-            ...current.filter((i) => !data.some((d) => d.id === i.id)),
-            ...data,
-          ]);
-      })
-      .catch(() => {
-        if (active)
-          say("Library unavailable. Check the connection and reload.");
-      });
-    return () => {
-      active = false;
-    };
+    const seq = ++reads.current;
+    spin(true);
+    try {
+      const data = await snapshot(provider, force);
+      if (seq !== reads.current) return;
+      list(data.items);
+      warn(
+        data.warnings
+          ? data.warnings +
+              " invalid or conflicting checkpoints. Showing last valid revisions."
+          : "",
+      );
+    } catch {
+      if (seq === reads.current)
+        warn("Library unavailable. Check the connection and rescan.");
+    } finally {
+      if (seq === reads.current) spin(false);
+    }
+  }
+  useEffect(() => {
+    void refresh(false);
   }, [provider]);
+  const queue = useQueue(provider, () => refresh(false));
   function select(p?: Provider) {
+    ++reads.current;
+    warn("");
+    spin(false);
     list([]);
     pick(undefined);
     say("");
     history([]);
     useProvider(p);
   }
-  async function transfer(item?: Item) {
+  async function transfer(item?: Item, copy = false) {
     if (!provider) return;
     lock(true);
     say("Checking file…");
     try {
       if (item) {
-        const b = await provider.read(item);
-        if (b.size !== item.size || (await hash(b)) !== item.sha)
-          throw Error("Checksum mismatch");
+        if (item.size > 128 * 1024 * 1024) {
+          say("Use Restore to folder or Export selected ZIP for large files.");
+          return;
+        }
+        const b = await original(provider, item);
+
+        if (copy && cloud && provider === local) {
+          const outgoing = new File([b], item.name, {
+            type: item.mime || "application/octet-stream",
+          });
+          const job: Task = {
+            id: crypto.randomUUID(),
+            path: item.path || item.name,
+            origin: "Local copy",
+            size: outgoing.size,
+            modified: outgoing.lastModified,
+            created: Date.now(),
+            state: "Queued",
+            done: 0,
+          };
+          const key = cloud.key + "/" + job.id;
+          await put("files", key, outgoing);
+          await put("queue", key, job);
+          await processTask(cloud, job, {}, () => {});
+          if (job.state !== "Complete") throw Error("Copy interrupted");
+          select(cloud);
+          say(
+            "Telegram confirmed message #" + job.remote + ". SHA-256 verified.",
+          );
+          return;
+        }
         const a = document.createElement("a");
         a.href = URL.createObjectURL(b);
         a.download = item.name.replace(/[\\/]/g, "_");
@@ -82,27 +135,21 @@ export default function Home() {
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
         say("SHA-256 verified. Download started.");
       } else if (file) {
-        const i: Item = {
-          v: 1,
-          id: crypto.randomUUID(),
-          name: file.name,
-          path: file.name,
-          size: file.size,
-          mime: file.type || "application/octet-stream",
-          sha: await hash(file),
-          source: 1,
-        };
-        await record(provider.key, i, "Pending");
-        try {
-          await provider.save(file, i);
-        } catch (error) {
-          await record(provider.key, i, "Interrupted");
-          throw error;
+        const job = await queue.add([file]);
+        if (job?.state !== "Complete") {
+          say("Transfer interrupted. Check Transfers to retry.");
+          return;
         }
         pick(undefined);
-        await record(provider.key, i, "Saved");
-        list((previous) => [i, ...previous.filter((row) => row.id !== i.id)]);
-        say("Saved. Download to verify the original.");
+        say(
+          provider === local
+            ? "Saved locally only. SHA-256 verified."
+            : job.reused
+              ? "Existing Telegram content verified. No duplicate uploaded."
+              : "Telegram confirmed message #" +
+                job.remote +
+                ". SHA-256 verified.",
+        );
       }
     } catch (e) {
       say(
@@ -116,10 +163,65 @@ export default function Home() {
       lock(false);
     }
   }
-  const visible =
-    page === "Photos"
-      ? items.filter((i) => i.mime?.startsWith("image/"))
-      : items;
+  async function removePreview(i: Item) {
+    if (
+      !provider?.deletePhotos ||
+      !i.preview ||
+      busy ||
+      !window.confirm(
+        "Remove only the separate Telegram preview for " +
+          i.name +
+          "? The original file will stay in your channel.",
+      )
+    )
+      return;
+    lock(true);
+    try {
+      await provider.deletePhotos([i], true);
+      list((rows) =>
+        rows.map((r) =>
+          r.remote === i.remote ? { ...r, preview: undefined } : r,
+        ),
+      );
+      say("Extra preview removed. Original kept.");
+    } catch {
+      say("Could not confirm the preview. Refresh and check the channel.");
+    } finally {
+      lock(false);
+    }
+  }
+  async function removePhotos(ids: number[]) {
+    if (!provider?.deletePhotos || busy) return;
+    const photos = items.filter((i) => i.remote && ids.includes(i.remote));
+    if (!photos.length || photos.length !== ids.length) return;
+    if (
+      !window.confirm(
+        "Permanently delete " +
+          photos.length +
+          " selected photo(s), including their original files and linked previews, from the private Telegram channel? This cannot be undone. Google and device originals stay intact.\n\n" +
+          photos.map((i) => i.name).join("\n"),
+      )
+    )
+      return;
+    lock(true);
+    try {
+      await locked(provider, async () => {
+        await purgePhotos(provider, photos);
+      });
+      list((rows) => rows.filter((i) => !ids.includes(i.remote!)));
+
+      say("Deleted " + photos.length + " photo(s) from Telegram.");
+      await Promise.allSettled(
+        photos.map((i) => record(provider.key, i, "Deleted")),
+      );
+    } catch {
+      say(
+        "Deletion could not be confirmed. Refresh and check the channel before retrying.",
+      );
+    } finally {
+      lock(false);
+    }
+  }
   return (
     <div className={dark ? "dark" : ""}>
       <header>
@@ -142,7 +244,7 @@ export default function Home() {
             href={"#" + p.replace(" ", "-")}
             aria-current={page === p ? "page" : undefined}
           >
-            {p}
+            {p === "Sources" ? "Connections" : p}
           </a>
         ))}
       </nav>
@@ -150,18 +252,40 @@ export default function Home() {
         <small>
           ● &nbsp;{" "}
           {provider === local
-            ? "LOCAL PROTOTYPE"
+            ? "LOCAL ONLY · TELEGRAM OFF"
             : provider
               ? "TELEGRAM CLOUD"
               : "SETUP"}
         </small>
-        <h1>{page === "Library" ? "Your library" : page}</h1>
+        <h1>
+          {page === "Library"
+            ? "Your library"
+            : page === "Sources"
+              ? "Connected accounts"
+              : page}
+        </h1>
+        {!provider && page === "Library" && (
+          <p>
+            Connect Telegram to use your private channel. Uploads are paused.
+          </p>
+        )}
+        {provider === local && page === "Library" && (
+          <p>
+            Files saved here stay on this computer. Connect Telegram to send
+            them to your channel.
+          </p>
+        )}
         {page === "Library" && (
           <p>
-            <a href="#Sources">Connect Telegram and import photos →</a>
+            <a href="#Sources">
+              {cloud
+                ? "Manage Telegram and import photos →"
+                : "Connect Telegram and import photos →"}
+            </a>
           </p>
         )}
         <div
+          className="connections"
           hidden={
             page !== "Sources" &&
             page !== "Settings" &&
@@ -170,24 +294,55 @@ export default function Home() {
           }
         >
           <Account
-            disabled={busy}
+            disabled={busy || queue.running}
             select={(p) => {
+              if (p) {
+                sessionStorage.channelKey = p.key;
+                localStorage.telegramPreferred = "yes";
+              } else {
+                sessionStorage.removeItem("channelKey");
+                localStorage.removeItem("telegramPreferred");
+              }
               connect(p);
-              select(p);
-              if (p) location.hash = "Sources";
+              select(
+                p ||
+                  (["localhost", "127.0.0.1"].includes(location.hostname)
+                    ? local
+                    : undefined),
+              );
             }}
           />
-          <p>
-            To revoke access, open Telegram → Settings → Devices and terminate
-            the VaultWoven session.
-          </p>
+          <>
+            {cloud && provider === local && (
+              <button
+                disabled={busy || queue.running}
+                onClick={() => select(cloud)}
+              >
+                Use Telegram channel
+              </button>
+            )}
+            <Photos
+              target={provider === cloud ? cloud : undefined}
+              busy={busy || queue.running}
+              lock={lock}
+              importFile={queue.importFile}
+            />
+          </>
         </div>
+        {warning && <p role="alert">{warning}</p>}
+        {refreshing && <p>Reading and checking the remote library…</p>}
         {page === "Overview" && (
-          <p>
-            {items.length} files · {items.reduce((n, i) => n + i.size, 0)}{" "}
-            bytes. Open Library to choose a file and confirm its destination.
-          </p>
+          <>
+            {summary(items)}
+            {queue.overview}
+          </>
         )}
+        {page === "Library" && provider && (
+          <details open>
+            <summary>Folder and bulk backup</summary>
+            {queue.tools}
+          </details>
+        )}{" "}
         {page === "Library" && provider && (
           <section>
             <b>Back up a file</b>
@@ -197,13 +352,13 @@ export default function Home() {
                 : "This browser → Telegram → VaultWoven • Private photos"}
             </p>
             <p>
-              Use non-sensitive test files only. No vault encryption. Maximum 10
-              MiB.
+              Ordinary storage is unencrypted. Large files use verified 8 MiB
+              parts.
             </p>
             {cloud &&
               ["localhost", "127.0.0.1"].includes(location.hostname) && (
                 <button
-                  disabled={busy}
+                  disabled={busy || queue.running}
                   onClick={() => select(provider === local ? cloud : local)}
                 >
                   Switch to {provider === local ? "Telegram" : "local storage"}
@@ -214,10 +369,18 @@ export default function Home() {
                 <p>
                   {file.name} · {file.size} bytes
                 </p>
-                <button disabled={busy} onClick={() => transfer()}>
-                  Confirm backup
+                <button
+                  disabled={busy || queue.running}
+                  onClick={() => transfer()}
+                >
+                  {provider === local
+                    ? "Save on this computer only"
+                    : "Send to Telegram"}
                 </button>{" "}
-                <button disabled={busy} onClick={() => pick(undefined)}>
+                <button
+                  disabled={busy || queue.running}
+                  onClick={() => pick(undefined)}
+                >
                   Cancel
                 </button>
               </>
@@ -226,11 +389,11 @@ export default function Home() {
                 ＋ Choose file
                 <input
                   type="file"
-                  disabled={busy}
+                  disabled={busy || queue.running}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     e.target.value = "";
-                    if (f && f.size > 10485760) return say("10 MiB maximum");
+
                     say("");
                     pick(f);
                   }}
@@ -239,36 +402,25 @@ export default function Home() {
             )}
           </section>
         )}
-        <p role="status">{msg}</p>
-        {["Library", "Photos"].includes(page) && provider && (
-          <>
-            <h2>Saved originals · {visible.length}</h2>
-            {visible.map((i) => (
-              <article key={i.remote || i.id}>
-                <strong>{i.name}</strong>
-                <span>{i.size} bytes</span>
-                <button disabled={busy} onClick={() => transfer(i)}>
-                  Download
-                </button>
-              </article>
-            ))}
-            {!visible.length && <p>No files to display.</p>}
-          </>
+        {["Photos", "Library", "Trash"].includes(page) && (
+          <p role="status">{msg}</p>
         )}
-        <div hidden={page !== "Sources"}>
-          {cloud && provider === local && (
-            <button disabled={busy} onClick={() => select(cloud)}>
-              Use Telegram channel
-            </button>
-          )}
-          <Photos
-            key={provider?.key}
-            target={provider === cloud ? cloud : undefined}
-            busy={busy}
+        {provider && ["Library", "Photos", "Trash"].includes(page) && (
+          <Browse
+            key={provider.key + page}
+            p={provider}
+            page={page}
+            items={items}
+            refresh={refresh}
             lock={lock}
-            added={(i) => list((rows) => [i, ...rows])}
+            busy={busy || queue.running}
+            download={transfer}
+            remove={removePhotos}
+            preview={removePreview}
+            copy={provider === local && !!cloud}
           />
-        </div>{" "}
+        )}
+        {page === "Transfers" && provider && queue.transfers}{" "}
         {page === "Transfers" && (
           <>
             <button
@@ -297,10 +449,10 @@ export default function Home() {
             ))}
           </>
         )}
-        {["Secure vault", "Shares", "Trash"].includes(page) && (
+        {["Secure vault", "Shares"].includes(page) && (
           <p>
-            This feature is planned for a later phase. Secure storage, sharing
-            and deletion are disabled.
+            This feature is planned for a later phase. Secure storage and
+            sharing are disabled.
           </p>
         )}
         <footer>

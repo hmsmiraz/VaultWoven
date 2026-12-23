@@ -6,12 +6,27 @@ export type Item = {
   sha: string;
   mime: string;
   remote?: number;
+  preview?: number;
+  modified?: number;
+  created?: number;
+  captured?: number;
+  offset?: string;
+  origin?: string;
+  trashed?: number;
+  rev?: number;
+  verified?: number;
+  objectId?: string;
+  parts?: Item[];
+  kind?: "part" | "commit" | "purge";
   source?: number;
   path?: string;
   v?: number;
 };
 export interface Provider {
   key: string;
+  accountName?: string;
+
+  deletePhotos?(items: Item[], previewOnly?: boolean): Promise<void>;
   list(): Promise<Item[]>;
   save(file: File, item: Item): Promise<void>;
   read(item: Item): Promise<Blob>;
@@ -28,11 +43,20 @@ async function api(path = "", body?: File) {
 export const local: Provider = {
   key: "local",
   async list() {
-    return (await api()).json();
+    const rows: Item[] = await (await api()).json();
+    return rows.map((row) => {
+      if (row.name?.startsWith("VW2:"))
+        try {
+          const meta = JSON.parse(row.name.slice(4));
+          if (meta.id === row.id && meta.sha === row.sha)
+            return { ...meta, size: row.size };
+        } catch {}
+      return row;
+    });
   },
   async save(file, i) {
     const r = await api(
-      "/" + i.id + "?name=" + encodeURIComponent(i.name),
+      "/" + i.id + "?name=" + encodeURIComponent("VW2:" + JSON.stringify(i)),
       file,
     );
     if ((await r.json()).sha !== i.sha) throw Error("Checksum mismatch");

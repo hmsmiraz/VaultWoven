@@ -10,7 +10,7 @@ for (const channel of ["chrome", "msedge"]) {
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("http://localhost:3000/");
-      await page.getByText("Choose file").waitFor();
+      await page.getByText("＋ Choose file", { exact: true }).waitFor();
       assert.equal(await page.locator("header button").count(), 1);
       assert(!/[\u0980-\u09ff]/.test(await page.locator("body").innerText()));
       assert(
@@ -21,24 +21,24 @@ for (const channel of ["chrome", "msedge"]) {
       await page
         .locator("input[type=file]:not([multiple])")
         .setInputFiles("public/icon.svg");
-      await page.getByText("Cancel", { exact: true }).click();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
       await page.getByRole("link", { name: "Settings" }).click();
-      await page.locator("summary").first().waitFor();
-      await page.getByRole("link", { name: "Sources", exact: true }).click();
-      await page.locator("summary").first().click();
-      await page.getByPlaceholder("App API ID").waitFor();
+      await page.getByRole("button", { name: "Connect Telegram" }).waitFor();
+      await page.getByRole("link", { name: "Connections" }).click();
+      assert.equal(await page.getByPlaceholder("App API ID").count(), 0);
+      assert.equal(await page.locator(".provider").count(), 3);
       assert(
         await page
           .getByRole("button", { name: "Connect Google Photos" })
-          .isDisabled(),
+          .isEnabled(),
       );
-      assert(await page.locator("input[multiple]").isDisabled());
-      assert.equal(
-        await page
-          .getByRole("link", { name: /Open iCloud Photos/ })
-          .getAttribute("href"),
-        "https://www.icloud.com/photos/",
-      );
+      const chooser = page.waitForEvent("filechooser");
+      await page
+        .getByRole("button", { name: "Import from Apple Photos" })
+        .click();
+      const picker = await chooser;
+      assert(picker.isMultiple());
+      await picker.setFiles([]);
       assert(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -50,16 +50,16 @@ for (const channel of ["chrome", "msedge"]) {
       await page
         .locator("input[type=file]:not([multiple])")
         .setInputFiles("public/icon.svg");
-      await page.getByText("Confirm backup").click();
-      await page.getByText(/Saved. Download/).waitFor();
+      await page.getByText("Save on this computer only").click();
+      await page.getByText(/Saved locally only/).waitFor();
     }
     await page.reload();
     const download = page.waitForEvent("download");
     await page
       .locator("article")
-      .filter({ hasText: /^icon.svg/ })
+      .filter({ hasText: /icon.svg/ })
       .first()
-      .getByRole("button")
+      .getByRole("button", { name: "Download" })
       .click();
     assert.deepEqual(
       await fs.readFile(await (await download).path()),
