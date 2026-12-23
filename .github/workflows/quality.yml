@@ -1,0 +1,95 @@
+﻿name: Quality and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: vaultwoven-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan commit history with redaction
+        run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git --redact --no-banner /repo
+
+  quality:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - uses: astral-sh/setup-uv@v6
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - run: npm run build
+      - name: Browser and accessibility tests with isolated test credentials
+        shell: pwsh
+        env:
+          TELEGRAM_API_ID: "12345"
+          TELEGRAM_API_HASH: "00000000000000000000000000000000"
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: local-test
+        run: |
+          $db = Start-Process node -ArgumentList 'server.mjs' -WindowStyle Hidden -PassThru
+          $web = Start-Process node -ArgumentList 'node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1' -WindowStyle Hidden -PassThru
+          try {
+            $ready = $false
+            foreach ($attempt in 1..90) {
+              try {
+                Invoke-WebRequest http://127.0.0.1:8100/files -Headers @{'X-Vault'='local'} | Out-Null
+                Invoke-WebRequest http://localhost:3000/api/health | Out-Null
+                $ready = $true
+                break
+              } catch { Start-Sleep -Seconds 2 }
+            }
+            if (!$ready) { throw 'Local services failed to start' }
+            uv run vault-api-test.py
+            if ($LASTEXITCODE) { throw 'Database checks failed' }
+            foreach ($suite in 'test:launch','test:browser','test:vault','test:shares') {
+              npm run $suite
+              if ($LASTEXITCODE) { throw "$suite failed" }
+            }
+          } finally {
+            Stop-Process -Id $web.Id,$db.Id -ErrorAction SilentlyContinue
+          }
+
+  deploy:
+    needs: [quality, secrets]
+    if: vars.VERCEL_PROJECT_ID != '' && vars.VERCEL_ORG_ID != '' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Deploy verified revision
+        env:
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          test -n "$VERCEL_TOKEN"
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then args+=(--prod); fi
+          npx --yes vercel@69.8.0 deploy --yes --token="$VERCEL_TOKEN" "${args[@]}"

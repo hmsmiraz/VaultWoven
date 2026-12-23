@@ -1,4 +1,4 @@
-﻿# VaultWoven acceptance notes
+# VaultWoven acceptance notes
 
 ## Phase 0
 
@@ -28,7 +28,7 @@ Folder restore verifies each file before closing its output. Skip, rename and ov
 
 ## Repeatable checks
 
-Run npm test and npm run build. With both local services running, run npm run test:browser using installed Chrome and Edge. The smoke test uploads the project icon into the local prototype. The other browser tests use intercepted provider responses. The library test uses an isolated browser filesystem and 10,000 synthetic rows. The engine suite tests interrupted uploads, content shared by three paths, versions, verified restore, corrupt chunks and last-valid-index fallback.
+Run npm test and npm run build. With both local services running, run npm run test:browser using installed Chrome and Edge. The smoke test uses isolated browser fixtures locally. In GitHub Actions it uploads the project icon to a disposable local database. The other browser tests use intercepted provider responses. The library test uses an isolated browser filesystem and 10,000 synthetic rows. The engine suite tests interrupted uploads, content shared by three paths, versions, verified restore, corrupt chunks and last-valid-index fallback.
 
 For live testing use a dedicated private test account. Back up three copies of one non-sensitive file in different folders and one file larger than 8 MiB. Pause after a part, reload, resume, change one copy and sync. Connect from a clean second profile. Check the three paths and version history. Restore to a new folder and compare SHA-256 against the source. Exercise rename, trash and restore on test data. Never remove channel parts to test corruption on a real library.
 
@@ -92,3 +92,27 @@ ZIP contents are inspected before transfer. Unsafe archives are rejected. Encryp
 ### Acceptance
 
 Run npm test, node qr-test.mjs and npm run build. The browser suite substitutes provider responses in isolated Chrome and Edge profiles. It covers the Shares and Settings key regression, cancellation, access expiry, permission and quota errors, Apple ZIP handling, retry, duplicate content, Takeout album and date metadata, and encrypted handoff. No live Google approval, real device Apple selection or iOS Safari result is inferred from simulations. Safari remains future scope by owner request.
+
+## Phase 7 — Installable app, accessibility and launch checks
+
+The app includes an installation manifest, 192 and 512 pixel PNG icons, an Apple touch icon and a browser-driven install prompt. The service worker uses an explicit list of static icons and one offline guidance page. It does not store application pages, authenticated requests, provider responses, relay downloads or file previews in Cache Storage. A network connection is required for account access and remote transfers. Reopen the same browser profile to resume eligible pending jobs. Paused jobs, expired source permission and file reselection may need action in Transfers. Keep the tab open during active work.
+
+The desktop workspace has a left navigation rail and a keyboard-accessible detail drawer. Small screens use a horizontally scrollable bottom bar and a file action. English remains the interface language by owner choice. Automated checks include a Bengali filename, reduced motion, mobile width, keyboard dismissal, directory fallback, a simulated installation prompt, offline navigation, cache contents and interrupted verification on re-entry. Automated axe checks target applicable WCAG 2.2 A and AA rules. Manual screen reader testing and actual OS installation remain useful release checks. No formal conformance certification is claimed.
+
+### Browser and service matrix
+
+| Area | Evidence and remaining checks |
+| --- | --- |
+| Chrome and Edge desktop | Isolated provider, vault, folder, navigation and restore fixtures. Direct Picker use remains gated. |
+| Chrome responsive mode | 360 and 1280 pixel checks, drawer, offline fallback, queue re-entry and automated accessibility scan. |
+| Safari and iOS | Deferred by owner. Other browsers should use file selection when directory handles are unavailable. |
+| Local health | /api/health reports app availability and relay configuration. /status probes the relay and lists limits and troubleshooting. No provider credentials are used for health probes. |
+| Production | Hosted Vercel smoke testing deferred by owner. No hosted restore result, provider approval or native installation result is inferred from local tests. |
+
+### Private beta and release workflow
+
+Private beta is optional. To enable it, generate independent high-entropy invite codes such as 32 random bytes encoded as hex. Supply comma-separated SHA-256 hex digests of the exact code strings as server-only VW_BETA_INVITE_HASHES. Deliver each code privately. The proxy verifies the code on each protected request. Removing a digest and updating the running environment revokes it. The browser cookie is HTTP-only, same-site strict, secure under HTTPS and lasts eight hours. Never use a public environment variable for invites. Leave the variable unset for open access. Public recipients retain access to share status and download under the relay controls. This gate controls web access only. It cannot recall previously downloaded data or revoke Telegram sessions.
+
+The Quality and release workflow runs on pull requests and pushes to main. It checks formatting, lint, strict types, units, dependencies, history for secrets, the production build, Playwright and accessibility. It uses synthetic credentials and a disposable local database. The deployment job requires repository variables VERCEL_PROJECT_ID and VERCEL_ORG_ID plus a VERCEL_TOKEN secret. Protect the preview and production environments, restrict secrets to trusted revisions and use isolated preview storage. Fork previews are excluded. Use one deployment integration to prevent duplicate releases. No deployment is configured by this repository alone.
+
+Before public launch, confirm provider eligibility and deployment settings, check /status and the browser install flow on the intended HTTPS origin, and run a consented upload and restore of non-sensitive data in a clean profile. Compare original and downloaded SHA-256, confirm the locked vault and revoked share behavior, and verify the offline page. Do not attach identifying file names, content or credentials to reports. Device-local grouping and native bridges remain deferred.

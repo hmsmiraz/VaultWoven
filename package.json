@@ -1,6 +1,10 @@
 {
   "private": true,
   "scripts": {
+    "lint": "oxlint app *.ts *.mjs public/sw.js --deny-warnings",
+    "format:check": "prettier --check app *.mjs *.ts next.config.js public/sw.js tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test:launch": "node --import tsx beta-test.ts && node launch-test.mjs",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "test": "node --import tsx engine-test.ts && node --import tsx vault-test.ts && node --import tsx imports-test.ts",
@@ -18,6 +22,7 @@
     "embedded-postgres": "^19.0.0-beta.20",
     "exifr": "^7.1.3",
     "idb": "^8.0.4",
+    "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
@@ -27,7 +32,9 @@
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
+    "axe-core": "^4.14.1",
     "fake-indexeddb": "^6.2.9",
+    "oxlint": "^1.99.0",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16"

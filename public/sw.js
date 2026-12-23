@@ -1,7 +1,59 @@
-﻿self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) =>
-  event.waitUntil(self.clients.claim()),
+﻿const assets = [
+  "/offline.html",
+  "/icon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/apple-touch-icon.png",
+  "/apple-photos.png",
+  "/google-photos.png",
+  "/telegram.svg",
+];
+const shell = "vw-shell-v1";
+self.addEventListener("install", (event) =>
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(shell);
+      await cache.addAll(
+        assets.map(
+          (url) => new Request(url, { credentials: "omit", cache: "reload" }),
+        ),
+      );
+      await self.skipWaiting();
+    })(),
+  ),
 );
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys())
+        if (name.startsWith("vw-shell-") && name !== shell)
+          await caches.delete(name);
+      await self.clients.claim();
+    })(),
+  ),
+);
+self.addEventListener("fetch", (event) => {
+  const req = event.request,
+    url = new URL(req.url);
+  if (
+    req.method !== "GET" ||
+    url.origin !== location.origin ||
+    req.headers.has("authorization")
+  )
+    return;
+  if (assets.includes(url.pathname) && !url.search)
+    event.respondWith(
+      caches.open(shell).then(async (c) => (await c.match(req)) || fetch(req)),
+    );
+  else if (req.mode === "navigate" && !url.pathname.startsWith("/api/"))
+    event.respondWith(
+      fetch(req).catch(
+        async () =>
+          (await (await caches.open(shell)).match("/offline.html")) ||
+          Response.error(),
+      ),
+    );
+});
 // Installed share target. The receiving page must explicitly confirm before uploading.
 // A worker restart discards unclaimed files. Never write them into Cache Storage.
 const inbox = new Map();

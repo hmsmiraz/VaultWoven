@@ -3,6 +3,17 @@
     <main>
       <h1>Privacy</h1>
       <p>
+        VaultWoven is an independent app. Telegram, Google and Apple do not
+        sponsor it. Review the{" "}
+        <a href="https://telegram.org/privacy">Telegram privacy policy</a>,{" "}
+        <a href="https://developers.google.com/photos/support/api-policy">
+          Google Photos policy
+        </a>{" "}
+        and{" "}
+        <a href="https://www.apple.com/legal/privacy/">Apple privacy policy</a>{" "}
+        before using these services.
+      </p>
+      <p>
         The ordinary Library in local mode puts unencrypted originals in a
         PostgreSQL database on this computer. Anyone with local access to the
         development API can read them.
@@ -35,6 +46,26 @@
         Treat the entire URL as private. Revoking a link cannot remove copies
         already received. Weekly checks retain a local inventory and review
         history.
+      </p>
+      <h2>Remove your data</h2>
+      <p>
+        Revoke active links in Shares before clearing browser storage. Delete
+        eligible photos from the Library and verify the result in Telegram.
+        Trash retains backups until permanent deletion. Deleting your dedicated
+        channel in Telegram removes access to its backups, including encrypted
+        files. Restore and verify needed files first. Local database removal is
+        a separate operator action.
+      </p>
+      <p>
+        Disconnect Telegram and terminate sessions in Telegram Devices. Remove
+        Google access in your Google account. Clear site data on each device to
+        remove browser records, beta access, cached app assets and pending jobs.
+        Remove exported files separately. Source photos stay untouched.
+      </p>
+      <p>
+        Diagnostics are generated only when you choose Export diagnostics in
+        Settings. Review them before sharing. No automatic crash upload is
+        enabled.
       </p>
       <a href="/">Library</a>
     </main>

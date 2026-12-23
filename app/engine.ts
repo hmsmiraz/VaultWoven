@@ -62,7 +62,7 @@ export async function snapshot(p: Provider, force = false) {
   const repaired = new Set<string>();
   const raw: Item[] = [];
   for (const row of listed) {
-    const { physicalId: ignored, ...r } = row;
+    const { physicalId: _ignored, ...r } = row;
     if (!r.repairFor) {
       raw.push(r);
       continue;

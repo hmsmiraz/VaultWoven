@@ -1,4 +1,5 @@
 ﻿module.exports = {
+  devIndicators: false,
   outputFileTracingExcludes: {
     "/*": ["./.local/**/*"],
     "/api/relay": ["./.local/**/*"],

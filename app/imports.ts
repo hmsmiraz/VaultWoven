@@ -124,6 +124,7 @@ function typeFor(path: string) {
 function safe(path: string) {
   return (
     path.length <= 1024 &&
+    // oxlint-disable-next-line no-control-regex -- reject control bytes in archive paths
     !/[:\u0000-\u001f\u007f]/.test(path) &&
     path
       .split("/")

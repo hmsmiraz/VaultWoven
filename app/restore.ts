@@ -5,6 +5,7 @@ export const clean = (s: string) =>
     .split(/[\\/]/)
     .map((n) =>
       n
+        // oxlint-disable-next-line no-control-regex -- remove control bytes from exported paths
         .replace(/[<>:"|?*\x00-\x1f]/g, "_")
         .replace(/[. ]+$/, "")
         .trim()

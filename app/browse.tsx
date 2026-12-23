@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useMemo } from "react";
+import { Drawer } from "./shell";
 import Tile from "./gallery";
 import { edit, latest, pathOf, dateOf, get, put } from "./engine";
 import { clean, restore } from "./restore";
@@ -277,6 +278,7 @@ export default function Browse({
       <div className="tools">
         <input
           type="search"
+          aria-label="Search files, folders or tags"
           placeholder="Search files, folders or tags"
           value={query}
           onChange={(e) => search(e.target.value)}
@@ -453,8 +455,7 @@ export default function Browse({
                   Copy to Telegram
                 </button>
               )}
-              <details>
-                <summary>Details</summary>
+              <Drawer name={i.name}>
                 <p>
                   {pathOf(i)} · {i.mime} · {heading(i)} {i.offset} ·{" "}
                   {i.origin || "File picker"} ·{" "}
@@ -492,7 +493,7 @@ export default function Browse({
                 >
                   {trash ? "Restore" : "Move to trash"}
                 </button>
-              </details>
+              </Drawer>
               {i.trashed && (
                 <span>
                   {Math.max(
@@ -506,7 +507,13 @@ export default function Browse({
           </div>
         ))}
       </div>
-      {!filtered.length && <p>No matching files.</p>}
+      {!filtered.length && (
+        <p role="status">
+          {!items.length
+            ? "Your library is empty. Choose files or import an export in Connections."
+            : "No matching files."}
+        </p>
+      )}
       {filtered.length > limit && (
         <div className="tools">
           <button disabled={!start} onClick={() => move(start - limit)}>

@@ -26,3 +26,9 @@ Open [Secure vault](http://localhost:3000/vault) after selecting a destination i
 Open [Shares](http://localhost:3000/#Shares) and prepare a small ordinary file. For a local test, create an encrypted link and open it in an InPrivate or Incognito window on the same computer. Manage expiry and download counts from the original browser. Review health and request repairs from [Settings](http://localhost:3000/#Settings). Run npm run test:shares with the local services running.
 
 The encrypted relay uses the existing development PostgreSQL instance. A hosted deployment needs a server-only VW_RELAY_DATABASE_URL and CRON_SECRET for scheduled cleanup. See [Phase 5](PHASES.md#phase-5--sharing-verification-and-maintenance) for relay limits and acceptance notes.
+
+## Install and release checks
+
+Use the browser install menu or Install when offered. Open [Service status](http://localhost:3000/status) for capabilities, limits and recovery guidance. The offline page contains guidance only. Keep the app open during transfers.
+
+Run npm run lint, npm run format:check, npm run typecheck, npm test and npm run build. With the local services running, use npm run test:launch, npm run test:browser, npm run test:vault and npm run test:shares. See [Phase 7](PHASES.md#phase-7--installable-app-accessibility-and-launch-checks) for private beta configuration, CI and deployment prerequisites.

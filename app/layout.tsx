@@ -1,5 +1,10 @@
 ﻿import "./style.css";
-export const metadata = { title: "VaultWoven", icons: "/icon.svg" };
+import "./workspace.css";
+export const viewport = { themeColor: "#082E1D" };
+export const metadata = {
+  title: "VaultWoven",
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+};
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">

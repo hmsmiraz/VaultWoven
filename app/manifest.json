@@ -3,13 +3,25 @@
   "short_name": "VaultWoven",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#073e34",
-  "background_color": "#f4f8f6",
+  "theme_color": "#082E1D",
+  "background_color": "#ECFDF3",
   "icons": [
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
   ],
   "share_target": {
@@ -24,5 +36,8 @@
         }
       ]
     }
-  }
+  },
+  "id": "/",
+  "scope": "/",
+  "description": "Back up, verify and restore your files."
 }

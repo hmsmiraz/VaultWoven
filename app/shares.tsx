@@ -206,7 +206,8 @@ export default function Shares({ p, items }: { p: Provider; items: Item[] }) {
               onChange={(e) => password(e.target.value)}
             />
             <p>
-              4 MiB encrypted limit.{" "}
+              4 MiB encrypted limit per link. The shared relay holds up to 64
+              MiB across 100 payloads.{" "}
               {location.hostname === "localhost" ||
               location.hostname === "127.0.0.1"
                 ? "Local test links only work on this computer."

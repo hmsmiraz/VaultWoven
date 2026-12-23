@@ -78,7 +78,25 @@ export default function Tile({
         className="picture"
         ref={frame}
         disabled={(!src && !streamable) || failed}
-        aria-label={"View " + item.name}
+        aria-label={
+          (streamable
+            ? "Play video"
+            : !supported || oversized
+              ? "Download to view"
+              : failed
+                ? "Preview unavailable"
+                : !src
+                  ? "Loading…"
+                  : image || video
+                    ? "View"
+                    : pdf
+                      ? "Open PDF"
+                      : plain
+                        ? "Read text"
+                        : "Play audio") +
+          " " +
+          item.name
+        }
         onClick={() => {
           onView?.();
           view(true);
@@ -119,6 +137,7 @@ export default function Tile({
       </div>
       <dialog
         ref={viewer}
+        aria-label={"Preview " + item.name}
         className="viewer"
         onClick={(e) => {
           if (e.target === viewer.current) viewer.current?.close();

@@ -3,6 +3,15 @@
     <main>
       <h1>Help</h1>
       <p>
+        Use Install when offered or the browser install menu. Open the installed
+        app online to reconnect. Offline mode shows guidance only. Uploads and
+        folder checks need an open tab. After reopening, check Transfers for
+        paused items or missing permissions.
+      </p>
+      <p>
+        <a href="/status">Service status, quotas and browser support</a>
+      </p>
+      <p>
         Choose a file or folder, check the destination and confirm backup.
         Download checks SHA-256 before saving. Keep the original.
       </p>

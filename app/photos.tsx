@@ -49,7 +49,10 @@ export default function Photos({
   const stop = useRef<AbortController | null>(null),
     hold = useRef(false);
   const log = useRef<string[]>([]);
-  const allowed = pickerApproved();
+  const [allowed, enable] = useState(false);
+  useEffect(() => {
+    enable(pickerApproved());
+  }, []);
   const statusFor = (s: Source) =>
     s === "Apple Photos" ? setApple : setGoogle;
   const batch = queue?.batch;
@@ -350,7 +353,11 @@ export default function Photos({
             <strong>
               {batch.source} · {batch.jobs.length - queue.index} queued
             </strong>
-            <progress value={queue.index} max={batch.jobs.length} />
+            <progress
+              aria-label="Import progress"
+              value={queue.index}
+              max={batch.jobs.length}
+            />
             <p>
               {queue.index} of {batch.jobs.length} processed ·{" "}
               {queue.duplicates} duplicates · {queue.skipped} skipped ·{" "}

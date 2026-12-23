@@ -6,8 +6,12 @@ for (const channel of ["chrome", "msedge"]) {
   const browser = await chromium.launch({ channel });
   try {
     const p = await browser.newPage();
-    p.setDefaultTimeout(12000);
+    p.setDefaultTimeout(20000);
     const keyErrors = [];
+    p.on("pageerror", (e) => {
+      console.error("Browser error", e.name, e.message.slice(0, 110));
+      keyErrors.push(e.name);
+    });
     p.on("console", (m) => {
       if (m.text().includes("same key")) keyErrors.push(m.text());
     });
@@ -235,6 +239,9 @@ for (const channel of ["chrome", "msedge"]) {
       };
     });
     await p.goto("http://localhost:3000/#Sources");
+    await p
+      .getByRole("heading", { name: "Connected accounts", exact: true })
+      .waitFor();
     const click = (name) =>
       p.getByRole("button", { name, exact: true }).click();
     await click("Connect Telegram");
@@ -448,7 +455,7 @@ for (const channel of ["chrome", "msedge"]) {
     await p.getByText("TELEGRAM CLOUD", { exact: false }).waitFor();
     const choose = () =>
       p
-        .locator("input[type=file]:not([multiple])")
+        .locator("main input[type=file]:not([multiple])")
         .setInputFiles("public/icon.svg");
     await choose();
     await click("Send to Telegram");

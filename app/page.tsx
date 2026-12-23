@@ -1,5 +1,18 @@
 ﻿"use client";
 import { useEffect, useState, useRef } from "react";
+import { Install } from "./shell";
+import {
+  LayoutDashboard,
+  FolderOpen,
+  Images,
+  ArrowLeftRight,
+  Plug,
+  LockKeyhole,
+  Share2,
+  Trash2,
+  Settings,
+  Upload,
+} from "lucide-react";
 import Inbox from "./inbox";
 import Maintenance from "./maintenance";
 import { remember, removed } from "./health";
@@ -19,6 +32,17 @@ import Photos from "./photos";
 import Account from "./account";
 import { local, record, type Item, type Provider } from "./storage";
 
+const icons = [
+  LayoutDashboard,
+  FolderOpen,
+  Images,
+  ArrowLeftRight,
+  Plug,
+  LockKeyhole,
+  Share2,
+  Trash2,
+  Settings,
+];
 const pages = [
   "Overview",
   "Library",
@@ -88,6 +112,11 @@ export default function Home() {
   useEffect(() => {
     void refresh(false);
   }, [provider]);
+  useEffect(() => {
+    document
+      .querySelector("nav [aria-current]")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [page]);
   const queue = useQueue(provider, () => refresh(false));
   function select(p?: Provider) {
     ++reads.current;
@@ -232,11 +261,25 @@ export default function Home() {
     }
   }
   return (
-    <div className={dark ? "dark" : ""}>
+    <div className={dark ? "workspace dark" : "workspace"}>
+      <a
+        href="#workspace"
+        className="skip"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("workspace")?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <header>
         <img src="/icon.svg" width="40" alt="" />
-        VaultWoven
+        <strong className="wordmark">VaultWoven</strong>
+        <strong className="context">
+          {page === "Sources" ? "Connections" : page}
+        </strong>
         <span />
+        <Install />
         <button
           onClick={() => {
             localStorage.theme = dark ? "light" : "dark";
@@ -246,23 +289,61 @@ export default function Home() {
           {dark ? "☀ Light" : "☾ Dark"}
         </button>
       </header>
-      <nav>
-        {pages.map((p) => (
-          <a
-            key={p}
-            href={
-              p === "Secure vault"
-                ? "/vault?storage=" +
-                  (provider === local ? "local" : "telegram")
-                : "#" + p.replace(" ", "-")
-            }
-            aria-current={page === p ? "page" : undefined}
-          >
-            {p === "Sources" ? "Connections" : p}
-          </a>
-        ))}
+      <nav aria-label="Main">
+        <div className="brand">
+          <img src="/icon.svg" width="36" height="36" alt="" />
+          VaultWoven
+        </div>
+        {pages.map((p, n) => {
+          const Icon = icons[n];
+          return (
+            <a
+              key={p}
+              href={
+                p === "Secure vault"
+                  ? "/vault?storage=" +
+                    (provider === local ? "local" : "telegram")
+                  : "#" + p.replace(" ", "-")
+              }
+              aria-current={page === p ? "page" : undefined}
+            >
+              <Icon size={19} aria-hidden="true" />
+              {p === "Sources" ? "Connections" : p}
+            </a>
+          );
+        })}
       </nav>
-      <main>
+      {provider && (
+        <button
+          className="quick-upload"
+          disabled={busy || queue.running}
+          aria-label="Choose a file to back up"
+          onClick={() => document.getElementById("mobile-file")?.click()}
+        >
+          <Upload aria-hidden="true" />
+        </button>
+      )}
+      <input
+        id="mobile-file"
+        hidden
+        type="file"
+        onChange={(e) => {
+          const chosen = e.target.files?.[0];
+          e.target.value = "";
+          if (chosen) {
+            pick(chosen);
+            location.hash = "Library";
+            setTimeout(
+              () =>
+                document
+                  .getElementById("single-backup")
+                  ?.scrollIntoView({ block: "center" }),
+              100,
+            );
+          }
+        }}
+      />
+      <main id="workspace" tabIndex={-1}>
         <small>
           ● &nbsp;{" "}
           {provider === local
@@ -363,7 +444,9 @@ export default function Home() {
           destination={provider === local ? "local" : "Telegram"}
         />
         {warning && <p role="alert">{warning}</p>}
-        {refreshing && <p>Reading and checking the remote library…</p>}
+        {refreshing && (
+          <p role="status">Reading and checking the remote library…</p>
+        )}
         {page === "Overview" && (
           <>
             {summary(items)}
@@ -377,7 +460,7 @@ export default function Home() {
           </details>
         )}{" "}
         {page === "Library" && provider && (
-          <section>
+          <section id="single-backup">
             <b>Back up a file</b>
             <p>
               {provider === local
@@ -489,7 +572,8 @@ export default function Home() {
             <p>Connect a storage account to share backups.</p>
           ))}
         <footer>
-          <a href="/privacy">Privacy</a> · <a href="/help">Help</a>
+          <a href="/privacy">Privacy</a> · <a href="/help">Help</a> ·{" "}
+          <a href="/status">Service status</a>
         </footer>
       </main>
     </div>

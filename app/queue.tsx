@@ -358,6 +358,13 @@ export function useQueue(
   );
   const tools = (
     <div className="tools">
+      <p className="capabilities">
+        Keep VaultWoven open during transfers. Reopen Transfers to resume
+        pending jobs.{" "}
+        {typeof window !== "undefined" && "showDirectoryPicker" in window
+          ? "Folder access may need permission again."
+          : "Use the file picker if folder access is unavailable."}
+      </p>
       <button
         disabled={running}
         onClick={() =>
@@ -481,6 +488,7 @@ export function useQueue(
         {fmt(done)} / {fmt(total)} · Parallel jobs{" "}
         <select
           disabled={running}
+          aria-label="Parallel jobs"
           value={parallel}
           onChange={(e) => changeWorkers(Number(e.target.value))}
         >
@@ -489,7 +497,7 @@ export function useQueue(
           <option>3</option>
         </select>
       </p>
-      <progress value={done} max={total || 1} />
+      <progress aria-label="Transfer progress" value={done} max={total || 1} />
       {jobs.map((j) => (
         <article key={j.id}>
           <strong>{j.path}</strong>
