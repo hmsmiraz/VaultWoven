@@ -1,9 +1,28 @@
-﻿{
+{
   "name": "VaultWoven",
   "short_name": "VaultWoven",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#073e34",
   "background_color": "#f4f8f6",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "share_target": {
+    "action": "/receive-files",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "files",
+          "accept": ["image/*", "video/*", "application/pdf", "text/plain"]
+        }
+      ]
+    }
+  }
 }

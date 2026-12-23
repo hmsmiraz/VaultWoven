@@ -1,5 +1,9 @@
 ﻿"use client";
 import { useEffect, useState, useRef } from "react";
+import Inbox from "./inbox";
+import Maintenance from "./maintenance";
+import { remember, removed } from "./health";
+import Shares from "./shares";
 import Browse, { summary } from "./browse";
 import { useQueue } from "./queue";
 import {
@@ -38,10 +42,12 @@ export default function Home() {
   const [jobs, history] = useState<(Item & { state: string })[]>([]);
   useEffect(() => {
     const navigate = () =>
-      go(
-        pages.find((p) => p.replace(" ", "-") === location.hash.slice(1)) ||
-          "Library",
-      );
+      location.hash === "#Secure-vault"
+        ? location.replace("/vault")
+        : go(
+            pages.find((p) => p.replace(" ", "-") === location.hash.slice(1)) ||
+              "Library",
+          );
     navigate();
     window.addEventListener("hashchange", navigate);
     theme(localStorage.theme === "dark");
@@ -62,6 +68,8 @@ export default function Home() {
     spin(true);
     try {
       const data = await snapshot(provider, force);
+      if (seq !== reads.current) return;
+      await remember(provider, data).catch(() => {});
       if (seq !== reads.current) return;
       list(data.items);
       warn(
@@ -207,6 +215,7 @@ export default function Home() {
     try {
       await locked(provider, async () => {
         await purgePhotos(provider, photos);
+        await removed(provider, photos).catch(() => {});
       });
       list((rows) => rows.filter((i) => !ids.includes(i.remote!)));
 
@@ -241,7 +250,12 @@ export default function Home() {
         {pages.map((p) => (
           <a
             key={p}
-            href={"#" + p.replace(" ", "-")}
+            href={
+              p === "Secure vault"
+                ? "/vault?storage=" +
+                  (provider === local ? "local" : "telegram")
+                : "#" + p.replace(" ", "-")
+            }
             aria-current={page === p ? "page" : undefined}
           >
             {p === "Sources" ? "Connections" : p}
@@ -329,6 +343,25 @@ export default function Home() {
             />
           </>
         </div>
+        {provider && (
+          <Maintenance
+            key={"maintenance:" + provider.key}
+            p={provider}
+            items={items}
+            busy={busy || queue.running}
+            lock={lock}
+            settings={page === "Settings"}
+            refresh={refresh}
+            parallel={queue.parallel}
+            workers={queue.changeWorkers}
+          />
+        )}
+        {page === "Settings" && queue.overview}
+        <Inbox
+          add={queue.add}
+          disabled={!provider || busy || queue.running}
+          destination={provider === local ? "local" : "Telegram"}
+        />
         {warning && <p role="alert">{warning}</p>}
         {refreshing && <p>Reading and checking the remote library…</p>}
         {page === "Overview" && (
@@ -449,12 +482,12 @@ export default function Home() {
             ))}
           </>
         )}
-        {["Secure vault", "Shares"].includes(page) && (
-          <p>
-            This feature is planned for a later phase. Secure storage and
-            sharing are disabled.
-          </p>
-        )}
+        {page === "Shares" &&
+          (provider ? (
+            <Shares key={"shares:" + provider.key} p={provider} items={items} />
+          ) : (
+            <p>Connect a storage account to share backups.</p>
+          ))}
         <footer>
           <a href="/privacy">Privacy</a> · <a href="/help">Help</a>
         </footer>

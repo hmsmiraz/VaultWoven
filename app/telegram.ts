@@ -1,5 +1,5 @@
 ﻿import { TelegramClient, InputMedia } from "@mtcute/web";
-import type { Provider, Item } from "./storage";
+import { isVault, type Provider, type Item } from "./storage";
 
 let client: TelegramClient | undefined;
 export function connect() {
@@ -80,7 +80,7 @@ export async function library(create: boolean): Promise<Provider> {
   return {
     key: "tg:" + id,
     accountName: user.displayName || user.username || "Telegram",
-    async list() {
+    async list(vault = false) {
       await validate();
       const files: Item[] = [];
       const previews = new Map<string, number>();
@@ -116,7 +116,7 @@ export async function library(create: boolean): Promise<Provider> {
         } catch {}
       }
       for (const i of files) i.preview = previews.get(previewText(i));
-      return files;
+      return files.filter((i) => isVault(i) === vault);
     },
     async save(file, i) {
       await check();
@@ -148,6 +148,48 @@ export async function library(create: boolean): Promise<Provider> {
       );
       i.remote = message.id;
     },
+    async replaceIndex(old, file, next) {
+      if (
+        !old.remote ||
+        old.kind !== "vault-index" ||
+        next.kind !== old.kind ||
+        old.id !== next.id
+      )
+        throw Error("Invalid vault index");
+      await validate();
+      const [message] = await tg.getMessages(id, old.remote);
+      if (
+        !message?.media ||
+        message.chat.id !== id ||
+        !message.text.startsWith("VW1 ") ||
+        (message.sender.id !== id && message.sender.id !== user.id)
+      )
+        throw Error("Index unavailable");
+      const stored = JSON.parse(message.text.slice(4));
+      if (
+        stored.id !== old.id ||
+        stored.kind !== old.kind ||
+        stored.source !== id ||
+        stored.sha !== old.sha
+      )
+        throw Error("Stale index");
+      next.source = id;
+      const caption = "VW1 " + JSON.stringify(next);
+      await tg.editMessage({
+        chatId: id,
+        message: old.remote,
+        media: InputMedia.document(file, {
+          fileName: file.name,
+          caption: {
+            text: caption,
+            entities: [
+              { _: "messageEntitySpoiler", offset: 0, length: caption.length },
+            ],
+          },
+        }),
+      });
+      next.remote = old.remote;
+    },
     async deletePhotos(items, previewOnly = false) {
       const ids = items.map((i) => i.remote!);
       if (
@@ -170,6 +212,7 @@ export async function library(create: boolean): Promise<Provider> {
           throw Error("untrusted message");
         const original = JSON.parse(m.text.slice(4));
         if (
+          isVault(original) ||
           original.v !== 1 ||
           original.source !== id ||
           original.id !== i.id ||

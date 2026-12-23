@@ -1,8 +1,16 @@
 ﻿import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { hash, type Provider } from "./storage";
-import { pick, Notice } from "./google";
-import { appleBatch, googleBatch, limit, type Batch } from "./imports";
+import type { Provider } from "./storage";
+import { fmt } from "./queue";
+import { pick, Notice, pickerApproved } from "./google";
+import {
+  exportBatch,
+  googleBatch,
+  type Batch,
+  type Source,
+  limit,
+} from "./imports";
+import { openVault } from "./vault-bridge";
 
 type Progress = {
   batch: Batch;
@@ -20,7 +28,13 @@ export default function Photos({
   target?: Provider;
   busy: boolean;
   lock: (b: boolean) => void;
-  importFile: (file: File, path: string, origin: string) => Promise<boolean>;
+  importFile: (
+    file: File,
+    path: string,
+    origin: string,
+    captured?: number,
+    related?: string,
+  ) => Promise<boolean>;
 }) {
   const [queue, setQueue] = useState<Progress>(),
     [message, say] = useState(""),
@@ -28,101 +42,111 @@ export default function Photos({
     [error, fail] = useState(false);
   const [active, setActive] = useState(""),
     [paused, pause] = useState(false),
-    [approved, approve] = useState("");
-  const [google, setGoogle] = useState("Not connected"),
-    [apple, setApple] = useState("Ready to import");
-  const input = useRef<HTMLInputElement>(null),
-    stop = useRef<AbortController | null>(null),
+    [encrypted, encrypt] = useState(false);
+  const [google, setGoogle] = useState("Consent needed"),
+    [apple, setApple] = useState("Ready");
+  const [results, report] = useState<string[]>([]);
+  const stop = useRef<AbortController | null>(null),
     hold = useRef(false);
-  const consent = !!target && target.key === approved;
+  const log = useRef<string[]>([]);
+  const allowed = pickerApproved();
+  const statusFor = (s: Source) =>
+    s === "Apple Photos" ? setApple : setGoogle;
+  const batch = queue?.batch;
   useEffect(() => {
     localStorage.removeItem("googleClient");
-    approve("");
-  }, [target]);
+    return () => stop.current?.abort();
+  }, []);
+  useEffect(() => () => batch?.close(), [batch]);
   function clear() {
-    queue?.batch.close();
+    if (batch)
+      statusFor(batch.source)(
+        batch.source === "Apple Photos" ? "Ready" : "Disconnected",
+      );
     setQueue(undefined);
     pause(false);
     fail(false);
     say("");
-    approve("");
-    if (queue?.batch.source === "Google Photos") setGoogle("Not connected");
-    else setApple("Ready to import");
+    encrypt(false);
+    report([]);
   }
   useEffect(() => {
-    if (!queue?.batch.until || active) return;
-    const id = setTimeout(
+    if (!batch?.until || active) return;
+    const timer = setTimeout(
       () => {
         clear();
-        say(
-          "Google access expired. Reconnect and select your remaining files.",
-        );
+        say("Google access expired. Reconnect and select remaining items.");
         fail(true);
       },
-      Math.max(0, queue.batch.until - Date.now()),
+      Math.max(0, batch.until - Date.now()),
     );
-    return () => clearTimeout(id);
-  }, [queue, active]);
-  async function run(
-    source: "Google Photos" | "Apple Photos" | "upload",
-    files?: File[],
-  ) {
+    return () => clearTimeout(timer);
+  }, [batch, active]);
+  function result(text: string) {
+    log.current.push(text);
+    report([...log.current]);
+  }
+  async function run(source: Source | "upload", files?: File[]) {
     if (stop.current || busy) return;
-    let progress = queue;
-    const provider = progress?.batch.source || source;
-    const status = provider === "Google Photos" ? setGoogle : setApple;
-    const controller = new AbortController();
-    const signal = controller.signal;
+    const controller = new AbortController(),
+      signal = controller.signal;
     stop.current = controller;
     hold.current = false;
     pause(false);
     fail(false);
     lock(true);
-    setActive(provider);
+    setActive(source);
+    const status = statusFor(
+      source === "upload" ? queue!.batch.source : source,
+    );
+    let bridge: ReturnType<typeof openVault> | undefined;
     try {
       if (source !== "upload") {
-        status(source === "Google Photos" ? "Connecting…" : "Reading files…");
+        log.current = [];
+        report([]);
+        status("Selecting");
         say(
+          files
+            ? "Inspecting export…"
+            : "Select your Google account in the popup.",
+        );
+        const next =
           source === "Google Photos"
-            ? "Select your Google account in the popup."
-            : "Preparing your selection…",
-        );
-        const batch = files
-          ? await appleBatch(files, signal)
-          : googleBatch(
-              await pick(signal, (url) => {
-                show(url);
-                if (url) status("Connected");
-              }),
-            );
-        if (!batch.jobs.length) {
-          batch.close();
-          throw new Notice(
-            "No supported items found. Select photos or videos up to 10 MiB each.",
-          );
+            ? await googleBatch(await pick(signal, show), signal, say)
+            : await exportBatch(source, files!, signal);
+        log.current = [...next.notes];
+        report([...log.current]);
+        if (!next.jobs.length) {
+          next.close();
+          throw new Notice("No supported items. Check the import report.");
         }
-        progress = { batch, index: 0, duplicates: 0, skipped: batch.skipped };
-        setQueue(progress);
-        status(source === "Google Photos" ? "Connected" : "Queued");
-        if (!consent) {
-          say("Selection queued. Confirm the destination to start backup.");
-          return;
-        }
+        setQueue({
+          batch: next,
+          index: 0,
+          duplicates: 0,
+          skipped: next.skipped,
+        });
+        status("Consent needed");
+        say("Review the destination and files before uploading.");
+        return;
       }
-      if (!target || !progress)
-        throw new Notice("Connect Telegram to start your backup.");
-      const current = progress;
-      if (current.destination && current.destination !== target.key)
+      if (!target || !queue || !batch)
+        throw new Notice("Connect Telegram first.");
+      const destination = target.key + (encrypted ? "/vault" : "/library");
+      if (queue.destination && queue.destination !== destination)
         throw new Notice(
-          "Reconnect the original channel or clear this selection.",
+          "Reconnect the original destination or clear the queue.",
         );
-      current.destination = target.key;
-      const { batch } = current;
-      setActive("upload");
+      queue.destination = destination;
+      if (encrypted) {
+        say(
+          "Unlock the vault in the new tab and select Accept encrypted import. Keep both tabs open.",
+        );
+        bridge = openVault(target.key, signal);
+        await bridge.ready;
+      }
       status("Backing up");
-      say("Checking for duplicates…");
-      const seen = new Set((await target.list()).map((i) => i.sha));
-      for (; current.index < batch.jobs.length;) {
+      while (queue.index < batch.jobs.length) {
         signal.throwIfAborted();
         if (hold.current) {
           pause(true);
@@ -130,122 +154,189 @@ export default function Photos({
           say("Paused. Keep this tab open to resume.");
           return;
         }
-        const job = batch.jobs[current.index];
+        const job = batch.jobs[queue.index];
         say("Backing up " + job.path);
-        const f = await job.read(signal);
-        if (!f || !f.size || f.size > limit) current.skipped++;
-        else {
-          const sha = await hash(f);
-          signal.throwIfAborted();
-          const reused = await importFile(
-            f,
-            batch.source + "/" + job.path,
-            batch.source,
-          );
-          if (reused || seen.has(sha)) current.duplicates++;
-          seen.add(sha);
+        const file = await job.read(signal);
+        signal.throwIfAborted();
+        if (!file || !file.size || file.size > limit) {
+          queue.skipped++;
+          result(job.path + " · empty or over 128 MiB");
+        } else {
+          const prefix = batch.source + "/";
+          const duplicate = bridge
+            ? await bridge.send(file, prefix + job.path, job.captured)
+            : await importFile(
+                file,
+                prefix + job.path,
+                batch.source,
+                job.captured,
+                job.related ? prefix + job.related : undefined,
+              );
+          if (duplicate) queue.duplicates++;
+          result(job.path + (duplicate ? " · duplicate" : " · verified"));
         }
-        current.index++;
-        setQueue({ ...current });
+        queue.index++;
+        setQueue({ ...queue });
       }
-      batch.close();
       setQueue(undefined);
-      approve("");
-      status("Backup complete");
+      encrypt(false);
+      status("Imported");
       say(
-        current.index -
-          current.duplicates -
-          (current.skipped - batch.skipped) +
+        queue.index -
+          queue.duplicates -
+          (queue.skipped - batch.skipped) +
           " uploaded · " +
-          current.duplicates +
+          queue.duplicates +
           " duplicates · " +
-          current.skipped +
+          queue.skipped +
           " skipped",
       );
     } catch (e) {
-      if (signal.aborted) {
-        say("Import cancelled.");
-        status("Cancelled");
-      } else {
-        const reason =
-          e instanceof Notice
-            ? e.message
-            : "Backup interrupted. Check your connection and channel, then retry.";
-        say(reason);
-        fail(true);
-        status("Needs attention");
-        if (reason.includes("expired")) {
-          progress?.batch.close();
-          setQueue(undefined);
-          setGoogle("Expired");
-        }
+      const reason = signal.aborted
+        ? "Import cancelled."
+        : e instanceof Notice
+          ? e.message
+          : "Backup interrupted. Check your connection and channel, then retry.";
+      if (source === "upload" && queue)
+        result(queue.batch.jobs[queue.index]?.path + " · interrupted");
+      say(reason);
+      fail(!signal.aborted);
+      status(
+        signal.aborted || reason.includes("cancelled")
+          ? "Disconnected"
+          : "Needs attention",
+      );
+      if (reason.includes("expired")) {
+        setQueue(undefined);
+        setGoogle("Disconnected");
       }
     } finally {
+      bridge?.close();
       show("");
       stop.current = null;
       setActive("");
       lock(false);
     }
   }
+  function chooser(
+    source: "Apple Photos" | "Google Takeout",
+    folder: boolean,
+    title: string,
+  ) {
+    const id = source.replace(" ", "-") + (folder ? "-folder" : "-files");
+    return (
+      <>
+        <button
+          className="outline"
+          disabled={busy || !!queue}
+          onClick={() => document.getElementById(id)?.click()}
+        >
+          {title}
+        </button>
+        <input
+          hidden
+          id={id}
+          type="file"
+          multiple
+          {...(folder
+            ? { webkitdirectory: "" }
+            : {
+                accept:
+                  source === "Apple Photos"
+                    ? "image/*,video/*,.heic,.heif,.mov,.zip,.json,.xmp,.aae,.csv"
+                    : ".zip",
+              })}
+          onChange={(e) => {
+            const files = Array.from(e.target.files || []);
+            e.target.value = "";
+            if (files.length) void run(source, files);
+          }}
+        />
+      </>
+    );
+  }
   return (
     <>
-      <Script
-        src="https://accounts.google.com/gsi/client"
-        strategy="afterInteractive"
-        onError={() => setGoogle("Sign-in unavailable")}
-      />
+      {allowed && (
+        <Script
+          src="https://accounts.google.com/gsi/client"
+          strategy="afterInteractive"
+          onError={() => setGoogle("Unavailable")}
+        />
+      )}
       <div className="provider">
         <img src="/google-photos.png" alt="" />
         <div>
           <strong>Google Photos</strong>
-          <p>Select photos and videos from your account</p>
-          <em data-ok={google === "Connected" || google === "Backup complete"}>
-            {google}
+          <p>
+            {allowed
+              ? "Select up to 128 MiB for review in this tab or use an export."
+              : "Direct selection awaits approval. Export Google Photos from "}
+            {!allowed && (
+              <a
+                href="https://takeout.google.com/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Google Takeout
+              </a>
+            )}
+          </p>
+          {allowed && (
+            <p>
+              <a
+                href="https://myaccount.google.com/connections"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Manage Google access
+              </a>
+            </p>
+          )}
+          <em data-ok={google === "Imported"}>
+            {!allowed &&
+            ["Consent needed", "Disconnected"].includes(google) &&
+            queue?.batch.source !== "Google Takeout"
+              ? "Export required"
+              : google}
           </em>
         </div>
-        <button disabled={busy || !!queue} onClick={() => run("Google Photos")}>
-          Connect Google Photos
-        </button>
+        <div className="actions import-actions">
+          {allowed && (
+            <button
+              disabled={busy || !!queue}
+              onClick={() => run("Google Photos")}
+            >
+              Connect Google Photos
+            </button>
+          )}
+          {chooser("Google Takeout", false, "Import Takeout ZIP")}
+          {chooser("Google Takeout", true, "Takeout folder")}
+        </div>
       </div>
       <div className="provider">
         <img src="/apple-photos.png" alt="" />
         <div>
           <strong>Apple Photos</strong>
-          <p>Choose photos, videos or an iCloud ZIP export</p>
-          <em data-ok={apple === "Backup complete"}>{apple}</em>
+          <p>
+            Select media or download unmodified originals from{" "}
+            <a
+              href="https://www.icloud.com/photos/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              iCloud Photos
+            </a>
+            . Include sidecar files if available.
+          </p>
+          <em data-ok={apple === "Imported"}>{apple}</em>
         </div>
-        <button
-          className="outline"
-          disabled={busy || !!queue}
-          onClick={() => input.current?.click()}
-        >
-          Import from Apple Photos
-        </button>
-        <input
-          hidden
-          ref={input}
-          type="file"
-          multiple
-          accept="image/*,video/*,.heic,.heif,.mov,.zip"
-          onChange={(e) => {
-            const files = Array.from(e.target.files || []);
-            e.target.value = "";
-            if (files.length) void run("Apple Photos", files);
-          }}
-        />
+        <div className="actions import-actions">
+          {chooser("Apple Photos", false, "Import from Apple Photos")}
+          {chooser("Apple Photos", true, "Apple export folder")}
+        </div>
       </div>
       <div className="backup-controls">
-        {target && !queue && (
-          <label className="consent">
-            <input
-              type="checkbox"
-              checked={consent}
-              disabled={busy}
-              onChange={(e) => approve(e.target.checked ? target.key : "")}
-            />
-            Send my next selection directly to my private Telegram channel
-          </label>
-        )}
         {link && (
           <p>
             Select your media and press Done.{" "}
@@ -254,22 +345,50 @@ export default function Photos({
             </a>
           </p>
         )}
-        {queue && (
+        {queue && batch && (
           <>
             <strong>
-              {queue.batch.source} · {queue.batch.jobs.length - queue.index}{" "}
-              queued
+              {batch.source} · {batch.jobs.length - queue.index} queued
             </strong>
-            <progress value={queue.index} max={queue.batch.jobs.length} />
+            <progress value={queue.index} max={batch.jobs.length} />
             <p>
-              {queue.index} of {queue.batch.jobs.length} processed ·{" "}
-              {queue.duplicates} duplicates · {queue.skipped} skipped
+              {queue.index} of {batch.jobs.length} processed ·{" "}
+              {queue.duplicates} duplicates · {queue.skipped} skipped ·{" "}
+              {batch.jobs.some((j) => j.size === undefined)
+                ? "Google does not provide total size before download"
+                : fmt(batch.jobs.reduce((n, j) => n + (j.size || 0), 0))}
             </p>
-            {!target && (
-              <p>
-                Connect Telegram or switch to your Telegram library to upload.
-              </p>
-            )}
+            <details>
+              <summary>Review selected files</summary>
+              <ul>
+                {batch.jobs.map((j, i) => (
+                  <li key={i}>
+                    {j.path} {j.size !== undefined && fmt(j.size)}{" "}
+                    {j.related && " · paired with " + j.related}{" "}
+                    {j.captured &&
+                      " · " + new Date(j.captured).toLocaleDateString()}
+                  </li>
+                ))}
+              </ul>
+            </details>
+            <p>
+              {target
+                ? "Private Telegram channel · VaultWoven • Private photos · " +
+                  (target.accountName || "Telegram")
+                : "Connect Telegram or switch to your Telegram library to upload."}
+            </p>
+            <label className="consent">
+              Destination{" "}
+              <select
+                aria-label="Import destination"
+                value={encrypted ? "vault" : "ordinary"}
+                disabled={busy || !!queue.destination}
+                onChange={(e) => encrypt(e.target.value === "vault")}
+              >
+                <option value="ordinary">Ordinary Library · unencrypted</option>
+                <option value="vault">Secure vault · encrypted</option>
+              </select>
+            </label>
             {!busy && (
               <>
                 <button disabled={!target} onClick={() => run("upload")}>
@@ -277,11 +396,51 @@ export default function Photos({
                     ? "Resume"
                     : error
                       ? "Retry"
-                      : "Upload queue to Telegram"}
+                      : encrypted
+                        ? "Open vault to encrypt"
+                        : "Upload queue to Telegram"}
                 </button>
+                {error && queue.index < batch.jobs.length && (
+                  <button
+                    onClick={() => {
+                      result(
+                        batch.jobs[queue.index].path + " · skipped by user",
+                      );
+                      setQueue({
+                        ...queue,
+                        index: queue.index + 1,
+                        skipped: queue.skipped + 1,
+                      });
+                      fail(false);
+                      say("Item skipped. Continue the remaining queue.");
+                    }}
+                  >
+                    Skip this item
+                  </button>
+                )}
                 <button className="outline" onClick={clear}>
                   Clear queue
                 </button>
+                {batch.revoke && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        lock(true);
+                        await batch.revoke!();
+                        clear();
+                        say("Google disconnected. Originals unchanged.");
+                      } catch {
+                        say(
+                          "Could not revoke access. Review your Google account permissions.",
+                        );
+                      } finally {
+                        lock(false);
+                      }
+                    }}
+                  >
+                    Disconnect Google
+                  </button>
+                )}
               </>
             )}
           </>
@@ -303,9 +462,20 @@ export default function Photos({
           )
         )}
         {message && <p role={error ? "alert" : "status"}>{message}</p>}
+        {results.length > 0 && (
+          <details>
+            <summary>Import report ({results.length})</summary>
+            <ul>
+              {results.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ul>
+          </details>
+        )}
         <p>
-          Keep this tab open during backup. Only selected items are copied, up
-          to 10 MiB each. ZIP imports include available metadata files.
+          Only selected files are copied, up to 128 MiB each. Quality and
+          metadata depend on the supplied files. Keep this tab open. No
+          continuous sync or source deletion.
         </p>
       </div>
     </>

@@ -3,8 +3,10 @@
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
-    "test": "node --import tsx engine-test.ts",
-    "test:browser": "node library-test.mjs && node qr-test.mjs && node smoke.mjs"
+    "test": "node --import tsx engine-test.ts && node --import tsx vault-test.ts && node --import tsx imports-test.ts",
+    "test:browser": "node library-test.mjs && node qr-test.mjs && node smoke.mjs",
+    "test:vault": "node vault-browser-test.mjs",
+    "test:shares": "node share-test.mjs"
   },
   "dependencies": {
     "@mtcute/web": "^0.32.9",
@@ -17,12 +19,14 @@
     "exifr": "^7.1.3",
     "idb": "^8.0.4",
     "next": "^16.5.3",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "fake-indexeddb": "^6.2.9",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",

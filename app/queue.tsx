@@ -21,7 +21,13 @@ type Source = {
   state: string;
   last?: number;
 };
-type Entry = { file: File; path: string; handle?: FileSystemFileHandle };
+type Entry = {
+  captured?: number;
+  related?: string;
+  file: File;
+  path: string;
+  handle?: FileSystemFileHandle;
+};
 export const fmt = (n: number) =>
   n >= 1048576
     ? (n / 1048576).toFixed(1) + " MiB"
@@ -50,7 +56,7 @@ export function useQueue(
       previous.sort((a, b) => a.created - b.created).map((j) => [j.path, j]),
     );
     const staged: Task[] = [];
-    for (const { file, path, handle } of entries) {
+    for (const { file, path, handle, captured, related } of entries) {
       const old = byPath.get(path);
       const same =
         old && old.size === file.size && old.modified === file.lastModified;
@@ -83,6 +89,8 @@ export function useQueue(
               created: Date.now(),
               done: 0,
             };
+      if (captured) j.captured = captured;
+      if (related) j.related = related;
       const key = p.key + "/" + j.id;
       if (!handle) await put("files", key, file);
       await put("queue", key, j);
@@ -216,6 +224,7 @@ export function useQueue(
     }
   }
   useEffect(() => {
+    workers(Number(localStorage.getItem("vw-workers")) || 1);
     const epoch = ++version.current;
     set([]);
     show([]);
@@ -314,9 +323,15 @@ export function useQueue(
     report(v);
     if (state === "Cancelled") await forget("files", p.key + "/" + j.id);
   }
-  async function importFile(file: File, path: string, origin: string) {
+  async function importFile(
+    file: File,
+    path: string,
+    origin: string,
+    captured?: number,
+    related?: string,
+  ) {
     if (!p || active.current) throw Error("Busy");
-    const tasks = await submit([{ file, path }], origin);
+    const tasks = await submit([{ file, path, captured, related }], origin);
     if (!tasks?.length) throw Error("Storage full");
     await pump(tasks);
     if (tasks[0].state !== "Complete") throw Error("Transfer interrupted");
@@ -467,7 +482,7 @@ export function useQueue(
         <select
           disabled={running}
           value={parallel}
-          onChange={(e) => workers(Number(e.target.value))}
+          onChange={(e) => changeWorkers(Number(e.target.value))}
         >
           <option>1</option>
           <option>2</option>
@@ -515,5 +530,19 @@ export function useQueue(
       ))}
     </>
   );
-  return { running, add, importFile, tools, transfers, overview, message };
+  function changeWorkers(n: number) {
+    workers(n);
+    localStorage.setItem("vw-workers", String(n));
+  }
+  return {
+    parallel,
+    changeWorkers,
+    running,
+    add,
+    importFile,
+    tools,
+    transfers,
+    overview,
+    message,
+  };
 }

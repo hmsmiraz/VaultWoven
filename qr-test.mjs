@@ -6,11 +6,19 @@ for (const channel of ["chrome", "msedge"]) {
   const browser = await chromium.launch({ channel });
   try {
     const p = await browser.newPage();
-    p.setDefaultTimeout(9000);
-    await p.routeWebSocket(/^wss:/, (ws) => ws.close());
-    await p.route("**/_next/static/**/*.js*", async (route) => {
+    p.setDefaultTimeout(12000);
+    const keyErrors = [];
+    p.on("console", (m) => {
+      if (m.text().includes("same key")) keyErrors.push(m.text());
+    });
+    await p.context().routeWebSocket(/^wss:/, (ws) => ws.close());
+    await p.context().route("**/_next/static/**/*.js*", async (route) => {
       const response = await route.fetch();
       let body = await response.text();
+      body = body.replace(
+        "function pickerApproved() {",
+        "function pickerApproved() { return true;",
+      );
       if (
         body.includes("function connect()") &&
         body.includes("vaultwoven-tg")
@@ -51,7 +59,8 @@ for (const channel of ["chrome", "msedge"]) {
         body: "window.gisLoaded=true",
       }),
     );
-    let expired = false;
+    let expired = false,
+      apiStatus = 0;
     const googleHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Headers": "Authorization",
@@ -64,6 +73,8 @@ for (const channel of ["chrome", "msedge"]) {
           url = r.url();
         if (r.method() === "OPTIONS")
           return route.fulfill({ headers: googleHeaders, status: 204 });
+        if (apiStatus)
+          return route.fulfill({ status: apiStatus, headers: googleHeaders });
         if (expired)
           return route.fulfill({ status: 401, headers: googleHeaders });
         if (url.endsWith("=dv") || url.endsWith("=d"))
@@ -92,11 +103,17 @@ for (const channel of ["chrome", "msedge"]) {
         return route.fulfill({ headers: googleHeaders, json });
       },
     );
-    await p.addInitScript(() => {
-      window.open = () => null;
+    await p.context().addInitScript(() => {
+      const openTab = window.open.bind(window);
+      window.open = (url, ...args) =>
+        url.startsWith("/vault?") ? openTab(url, ...args) : null;
       window.google = {
         accounts: {
           oauth2: {
+            revoke: (token, callback) => {
+              window.revoked = token === "test";
+              callback({ successful: window.revoked });
+            },
             initTokenClient: (opts) => ({
               requestAccessToken: () => {
                 if (
@@ -165,7 +182,15 @@ for (const channel of ["chrome", "msedge"]) {
           window.deleted = ids;
           for (const id of ids) delete window.sent[id];
         },
+        editMessage: async ({ chatId, message, media }) => {
+          if (chatId !== channel.id || !window.sent[message] || media.thumb)
+            throw Error();
+          window.payload[message] = media.file;
+          window.sent[message].text = media.caption.text;
+          return window.sent[message];
+        },
         sendMedia: async (id, m) => {
+          if (m.file.name.endsWith(".bin") && m.thumb) throw Error();
           if (
             id !== channel.id ||
             !["document", "photo"].includes(m.type) ||
@@ -223,14 +248,40 @@ for (const channel of ["chrome", "msedge"]) {
     await click("Connect Google Photos");
     await p.getByText(/Google authorization cancelled/).waitFor();
     await p.evaluate(() => (window.cancelGoogle = false));
+    for (const [status, pattern] of [
+      [403, /Google denied access/],
+      [429, /Google rate limit/],
+    ]) {
+      apiStatus = status;
+      await click("Connect Google Photos");
+      await p.getByText(pattern).waitFor();
+    }
+    apiStatus = 0;
     expired = true;
     await click("Connect Google Photos");
     await p.getByText(/Google access expired/).waitFor();
     expired = false;
     await click("Connect Google Photos");
     await p.getByText(/2 queued/).waitFor();
+    await click("Disconnect Google");
+    await p.getByText(/Google disconnected/).waitFor();
+    assert(await p.evaluate(() => window.revoked));
+    await click("Connect Google Photos");
+    await p.getByText(/2 queued/).waitFor();
     await click("Connect Telegram");
     await click("Find or create private channel");
+    await p.getByText("Connected", { exact: true }).first().waitFor();
+    for (const name of ["Shares", "Settings", "Connections"]) {
+      await p.getByRole("link", { name, exact: true }).first().click();
+      await p
+        .getByRole("heading", {
+          name: name === "Connections" ? "Connected accounts" : name,
+          exact: true,
+        })
+        .first()
+        .waitFor();
+    }
+    assert.deepEqual(keyErrors, []);
 
     await click("Upload queue to Telegram");
     await p.getByText(/2 uploaded/).waitFor();
@@ -289,7 +340,7 @@ for (const channel of ["chrome", "msedge"]) {
       ["iCloud/info.csv", "metadata"],
     ])
       await zip.add(name, new TextReader(data));
-    await p.locator("input[multiple]").setInputFiles({
+    await p.locator("#Apple-Photos-files").setInputFiles({
       name: "export.zip",
       mimeType: "application/zip",
       buffer: Buffer.from(await zip.close()),
@@ -309,6 +360,88 @@ for (const channel of ["chrome", "msedge"]) {
     console.log(
       channel,
       "ZIP extraction, duplicate detection, pause, resume and retry passed",
+    );
+    const takeout = new ZipWriter(new Uint8ArrayWriter(), {
+      useWebWorkers: false,
+    });
+    const album = "Takeout/Google Photos/Trip/";
+    await takeout.add(album + "sun.jpg", new TextReader("sunset"));
+    await takeout.add(
+      album + "sun.jpg.supplemental-metadata.json",
+      new TextReader(
+        JSON.stringify({ photoTakenTime: { timestamp: "1609459200" } }),
+      ),
+    );
+    const archive = Buffer.from(await takeout.close());
+    const selectExport = () =>
+      p.locator("#Google-Takeout-files").setInputFiles({
+        name: "takeout.zip",
+        mimeType: "application/zip",
+        buffer: archive,
+      });
+    await selectExport();
+    await p.getByText(/2 queued/).waitFor();
+    assert.equal(
+      await p.evaluate(() =>
+        Object.values(window.sent).some((m) => m.text.includes("sun.jpg")),
+      ),
+      false,
+    );
+    await click("Upload queue to Telegram");
+    await p.getByText(/2 uploaded/).waitFor();
+    const selected = await p.evaluate(() =>
+      Object.values(window.sent)
+        .map((m) => JSON.parse(m.text.slice(4)))
+        .filter((m) => m.name.startsWith("sun.")),
+    );
+    assert.equal(selected.length, 2);
+    assert.equal(selected[0].captured, 1609459200000);
+    assert.equal(selected[1].related, "Google Takeout/" + album + "sun.jpg");
+    await selectExport();
+    await p.getByText(/2 queued/).waitFor();
+    await p.getByLabel("Import destination").selectOption("vault");
+    const popup = p.waitForEvent("popup");
+    await click("Open vault to encrypt");
+    const vault = await popup;
+    vault.setDefaultTimeout(12000);
+    await vault.getByText("Generate recovery key").click();
+    const key = await vault.locator("code").innerText();
+    await vault.getByText("I saved it").click();
+    await vault.fill("#key", key);
+    for (const selector of ["#pass", "#repeat"])
+      await vault.fill(selector, "lakeshore mist banana garden");
+    await vault.getByText("Create vault", { exact: true }).click();
+    await vault.getByText("Accept encrypted import").click();
+    await p.getByText(/2 uploaded/).waitFor();
+    await vault
+      .getByText("Google Takeout/" + album + "sun.jpg", { exact: true })
+      .waitFor();
+    assert(
+      await vault.evaluate(() =>
+        Object.values(window.sent).every(
+          (m) => !m.text.includes("sun.jpg") && m.media.type === "document",
+        ),
+      ),
+    );
+    vault.once("dialog", (d) => d.accept());
+    const download = vault.waitForEvent("download");
+    await vault
+      .locator("article")
+      .filter({
+        has: vault.getByText("Google Takeout/" + album + "sun.jpg", {
+          exact: true,
+        }),
+      })
+      .getByText("Download decrypted copy")
+      .click();
+    assert.equal(
+      fs.readFileSync(await (await download).path(), "utf8"),
+      "sunset",
+    );
+    await vault.close();
+    console.log(
+      channel,
+      "Takeout consent, album, date, sidecar and encrypted vault handoff passed",
     );
     await p.getByRole("link", { name: "Library", exact: true }).click();
     await p.reload();
@@ -333,6 +466,49 @@ for (const channel of ["chrome", "msedge"]) {
     console.log(
       channel,
       "QR, private upload, reload, copy and shared-channel rejection passed",
+    );
+    await p.goto("http://localhost:3000/vault?storage=telegram");
+    await click("Generate recovery key");
+    const recovery = await p.locator("code").innerText();
+    await click("I saved it");
+    await p.fill("#key", recovery);
+    for (const selector of ["#pass", "#repeat"])
+      await p.fill(selector, "gentle breeze yellow meadow");
+    await click("Create vault");
+    await p.getByText("Encrypted backups").waitFor();
+    p.once("dialog", (d) => d.accept());
+    await p
+      .locator("input[type=file]")
+      .first()
+      .setInputFiles({
+        name: "personal.jpg",
+        mimeType: "image/jpeg",
+        buffer: Buffer.from("private contents"),
+      });
+    await p.getByText("personal.jpg", { exact: true }).waitFor();
+    await click("Verify backup");
+    await p.getByText(/All files verified/).waitFor();
+    assert(
+      await p.evaluate(async () => {
+        const messages = Object.values(window.sent);
+        if (messages.length !== 2) return false;
+        for (const m of messages) {
+          const file = window.payload[m.id];
+          if (
+            !file.name.endsWith(".bin") ||
+            m.media.type !== "document" ||
+            /personal.jpg|private contents|image\/jpeg/.test(
+              m.text + (await file.text()),
+            )
+          )
+            return false;
+        }
+        return true;
+      }),
+    );
+    console.log(
+      channel,
+      "simulated Telegram vault captions, documents, index edit and readback passed",
     );
   } finally {
     await browser.close();

@@ -55,7 +55,32 @@ export function latest(rows: Item[]) {
   });
 }
 export async function snapshot(p: Provider, force = false) {
-  const raw = await p.list();
+  const listed = await p.list();
+  const originals = new Map(
+    listed.filter((r) => !r.repairFor).map((r) => [r.id, r]),
+  );
+  const repaired = new Set<string>();
+  const raw: Item[] = [];
+  for (const row of listed) {
+    const { physicalId: ignored, ...r } = row;
+    if (!r.repairFor) {
+      raw.push(r);
+      continue;
+    }
+    const old = originals.get(r.repairFor);
+    if (
+      repaired.has(r.repairFor) ||
+      r.kind === "commit" ||
+      r.kind === "purge" ||
+      (old && (old.sha !== r.sha || old.size !== r.size || old.kind !== r.kind))
+    )
+      continue;
+    repaired.add(r.repairFor);
+    raw.push({ ...r, id: r.repairFor, physicalId: r.id });
+  }
+  for (let n = raw.length - 1; n >= 0; n--)
+    if (repaired.has(raw[n].id) && !raw[n].physicalId) raw.splice(n, 1);
+  const references = new Map<string, Item>();
   const objects = new Map(
     raw.filter((x) => x.kind !== "commit").map((x) => [x.id, x]),
   );
@@ -103,6 +128,7 @@ export async function snapshot(p: Provider, force = false) {
           !Number.isSafeInteger(i.rev)
         )
           throw Error("invalid");
+        references.set(i.id, i);
         const parts = i.parts.map((part) => {
           const found = objects.get(part.id);
           if (!found || found.sha !== part.sha || found.size !== part.size)
@@ -141,7 +167,13 @@ export async function snapshot(p: Provider, force = false) {
     ),
   );
   for (const i of items) i.verified = checks.get(i.sha);
-  return { items, raw, warnings };
+  return {
+    items,
+    raw,
+    warnings,
+    references: [...references.values()],
+    purged: [...purged],
+  };
 }
 export async function* bytes(p: Provider, row: Item) {
   const digest = sha256.create();
@@ -238,6 +270,8 @@ export type Task = {
   origin: string;
   size: number;
   modified: number;
+  captured?: number;
+  related?: string;
   created: number;
   state: string;
   done: number;
@@ -312,6 +346,8 @@ export async function processTask(
         path: j.path,
         mime: file.type || "application/octet-stream",
         modified: j.modified,
+        captured: j.captured,
+        related: j.related,
         created: j.created,
         size: file.size,
         origin: j.origin,
@@ -332,7 +368,7 @@ export async function processTask(
               ) + (data.OffsetTimeOriginal || ""),
             );
             if (Number.isFinite(date)) {
-              item.captured = date;
+              item.captured ??= date;
               item.offset = data.OffsetTimeOriginal;
             }
           }
@@ -370,7 +406,24 @@ export async function processTask(
           await update("Uploading", n);
           const remote = index.raw.find((x) => x.id === part.id);
           if (remote && remote.sha !== sum) throw Error("Conflicting part");
-          if (!remote) await p.save(chunk, part);
+          if (!remote) {
+            const speed =
+              typeof window === "undefined"
+                ? 0
+                : Number(localStorage.getItem("vw-speed"));
+            if ([1, 4, 10].includes(speed)) {
+              const until =
+                Date.now() + (chunk.size * 1000) / (speed * 1048576);
+              while (Date.now() < until) {
+                check();
+                await new Promise((resolve) =>
+                  setTimeout(resolve, Math.min(200, until - Date.now())),
+                );
+              }
+            }
+            check();
+            await p.save(chunk, part);
+          }
           parts.push(remote || part);
           await update("Uploading", n + chunk.size);
         }

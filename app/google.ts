@@ -1,8 +1,18 @@
 ﻿const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+export function pickerApproved() {
+  return (
+    !!clientId && process.env.NEXT_PUBLIC_GOOGLE_PICKER_APPROVED === "true"
+  );
+}
 const scope =
   "https://www.googleapis.com/auth/photospicker.mediaitems.readonly";
 const api = "https://photospicker.googleapis.com/v1/";
-export type Media = { filename: string; mimeType: string; baseUrl: string };
+export type Media = {
+  filename: string;
+  mimeType: string;
+  baseUrl: string;
+  captured?: number;
+};
 type ResponseToken = {
   access_token?: string;
   expires_in: number;
@@ -13,6 +23,10 @@ type GoogleWindow = Window & {
   google?: {
     accounts: {
       oauth2: {
+        revoke(
+          token: string,
+          callback: (r: { successful: boolean }) => void,
+        ): void;
         initTokenClient(options: {
           client_id: string;
           scope: string;
@@ -31,7 +45,7 @@ const expired =
 export function authorize(signal: AbortSignal) {
   return new Promise<{ token: string; until: number }>((resolve, reject) => {
     const fail = (text: string) => reject(new Notice(text));
-    if (!clientId)
+    if (!clientId || !pickerApproved())
       return fail(
         "Google Photos is unavailable on this site. Try again later.",
       );
@@ -49,9 +63,11 @@ export function authorize(signal: AbortSignal) {
         prompt: "select_account",
         include_granted_scopes: false,
         callback: (r) => {
+          if (signal.aborted) return;
           if (r.error === "access_denied") return fail(cancelled);
           if (
             !r.access_token ||
+            !Number.isFinite(Number(r.expires_in)) ||
             r.error ||
             !r.scope?.split(" ").includes(scope)
           )
@@ -87,11 +103,12 @@ function wait(ms: number, signal: AbortSignal) {
 }
 export async function pick(signal: AbortSignal, show: (url: string) => void) {
   const { token, until: expires } = await authorize(signal);
-  const until = Math.min(expires, Date.now() + 59 * 60000);
+  let until = Math.min(expires, Date.now() + 59 * 60000);
   const headers = { Authorization: "Bearer " + token };
   async function request(url: string, signal: AbortSignal, method = "GET") {
     if (Date.now() >= until) throw new Notice(expired);
     const r = await fetch(url, {
+      redirect: "error",
       headers:
         method === "POST"
           ? { ...headers, "Content-Type": "application/json" }
@@ -119,6 +136,8 @@ export async function pick(signal: AbortSignal, show: (url: string) => void) {
   const session = await (
     await request(api + "sessions", signal, "POST")
   ).json();
+  if (session.expireTime && Number.isFinite(Date.parse(session.expireTime)))
+    until = Math.min(until, Date.parse(session.expireTime));
   const path = api + "sessions/" + encodeURIComponent(session.id);
   const close = () => {
     void fetch(path, { headers, method: "DELETE", keepalive: true }).catch(
@@ -137,6 +156,7 @@ export async function pick(signal: AbortSignal, show: (url: string) => void) {
     const timeout =
       Date.now() + 1000 * (parseFloat(state.pollingConfig?.timeoutIn) || 600);
     while (!state.mediaItemsSet) {
+      if (Date.now() >= until) throw new Notice(expired);
       if (Date.now() >= timeout)
         throw new Notice("Picker timed out. Connect again to select media.");
       await wait(
@@ -159,7 +179,16 @@ export async function pick(signal: AbortSignal, show: (url: string) => void) {
       ).json();
       for (const entry of page.mediaItems || []) {
         const m = entry.mediaFile;
-        if (m && /^(image|video)\//.test(m.mimeType)) items.push(m);
+        if (
+          m &&
+          typeof m.filename === "string" &&
+          typeof m.baseUrl === "string" &&
+          /^(image|video)\//.test(m.mimeType)
+        )
+          items.push({
+            ...m,
+            captured: Date.parse(entry.createTime) || undefined,
+          });
       }
       next = page.nextPageToken;
     } while (next);
@@ -168,6 +197,20 @@ export async function pick(signal: AbortSignal, show: (url: string) => void) {
       items,
       close,
       until,
+      revoke: () =>
+        new Promise<void>((resolve, reject) => {
+          const gis = (window as GoogleWindow).google?.accounts.oauth2;
+          if (!gis) return reject(new Notice("Google sign-in unavailable."));
+          gis.revoke(token, (r) =>
+            r.successful
+              ? resolve()
+              : reject(
+                  new Notice(
+                    "Disconnect failed. Review Google account permissions.",
+                  ),
+                ),
+          );
+        }),
       async download(m: Media, signal: AbortSignal) {
         const url = new URL(
           m.baseUrl + (m.mimeType.startsWith("video/") ? "=dv" : "=d"),
@@ -178,7 +221,7 @@ export async function pick(signal: AbortSignal, show: (url: string) => void) {
         )
           throw new Notice("Unexpected Google media address.");
         const response = await request(url.href, signal);
-        if (Number(response.headers.get("content-length")) > 10485760) {
+        if (Number(response.headers.get("content-length")) > 134217728) {
           await response.body?.cancel();
           return;
         }
@@ -190,7 +233,7 @@ export async function pick(signal: AbortSignal, show: (url: string) => void) {
           const { done, value } = await reader.read();
           if (done) break;
           size += value.byteLength;
-          if (size > 10485760) {
+          if (size > 134217728) {
             await reader.cancel();
             return;
           }

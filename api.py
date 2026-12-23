@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["flask","pg8000"]
 # ///
-import hashlib, os, pg8000
+import hashlib, os, json, pg8000
 from contextlib import contextmanager
 from flask import Flask, request, Response, abort
 app=Flask(__name__)
@@ -43,6 +43,23 @@ def files():
 def save(job):
     data=request.get_data()
     sha=hashlib.sha256(data).hexdigest()
+    prior=request.args.get("prior")
+    if prior:
+        # Compare and swap only opaque vault indexes, never ordinary backups.
+        if request.headers.get("Origin") not in ("http://localhost:3000","http://127.0.0.1:3000"):
+            abort(403)
+        with db() as c:
+            c.execute("SELECT name FROM originals WHERE id=%s AND sha=%s FOR UPDATE",(job,prior))
+            row=c.fetchone()
+            if not row: abort(409)
+            for name in [row[0],request.args["name"]]:
+                if not name.startswith("VW2:"): abort(400)
+                meta=json.loads(name[4:])
+                if meta.get("kind")!="vault-index" or meta.get("id")!=str(job): abort(400)
+            if meta.get("sha")!=sha: abort(400)
+            c.execute("UPDATE originals SET name=%s,data=%s,size=%s,sha=%s WHERE id=%s",
+                      (request.args["name"],data,len(data),sha,job))
+        return dict(sha=sha)
     with db() as c:
         c.execute('INSERT INTO originals(id,name,mime,size,sha,data) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING',
             (job,request.args['name'],request.content_type,len(data),sha,data))
@@ -59,4 +76,4 @@ def restore(job):
     if not row: abort(404)
     return Response(bytes(row[0]),content_type='application/octet-stream')
 
-app.run(port=8100)
+if __name__ == '__main__': app.run(port=8100)

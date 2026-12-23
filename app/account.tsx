@@ -47,6 +47,7 @@ export default function Account({
       const tg = connect();
       if (action === "logout") {
         await tg.logOut();
+        localStorage.setItem("vw-vault-lock", crypto.randomUUID());
         select();
         sessionStorage.removeItem("vwId");
         sessionStorage.removeItem("vwHash");

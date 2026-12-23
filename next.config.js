@@ -1,4 +1,20 @@
-module.exports = {
+﻿module.exports = {
+  outputFileTracingExcludes: {
+    "/*": ["./.local/**/*"],
+    "/api/relay": ["./.local/**/*"],
+  },
+  async headers() {
+    return [
+      {
+        source: "/share",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+    ];
+  },
   // Only the loopback development build uses the local Telegram application.
   env:
     process.env.NODE_ENV === "development"

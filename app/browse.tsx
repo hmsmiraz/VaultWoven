@@ -111,9 +111,7 @@ export default function Browse({
   const related = useMemo(() => {
     const m = new Map<string, string[]>();
     for (const i of items) {
-      const k = pathOf(i)
-        .replace(/\.[^.]+$/, "")
-        .toLowerCase();
+      const k = (i.related || pathOf(i)).replace(/\.[^.]+$/, "").toLowerCase();
       m.set(k, [...new Set([...(m.get(k) || []), i.name])]);
     }
     return m;
@@ -468,7 +466,7 @@ export default function Browse({
                   Related files ·{" "}
                   {related
                     .get(
-                      pathOf(i)
+                      (i.related || pathOf(i))
                         .replace(/\.[^.]+$/, "")
                         .toLowerCase(),
                     )
