@@ -34,8 +34,14 @@ export async function fixture(page, rows, data) {
     function message(row) {
       return {
         id: row.remote,
-        media: { fileId: row.id, type: "document" },
-        text: "VW1 " + JSON.stringify({ ...row, source: chat.id, v: 1 }),
+        media: {
+          fileId: row.id,
+          type: "document",
+          uniqueFileId: String(row.remote),
+        },
+        text: row.indexText
+          ? ""
+          : "VW1 " + JSON.stringify({ ...row, source: chat.id, v: 1 }),
         sender: chat,
         chat,
       };
@@ -51,7 +57,12 @@ export async function fixture(page, rows, data) {
     window.testChannel = {
       sendText: async (_, text) => {
         const { remote, caption } = JSON.parse(text.slice(5));
-        await window.upload(JSON.parse(caption.slice(4)), pending.get(remote));
+        const row = await window.upload(
+          { ...JSON.parse(caption.slice(4)), indexText: text },
+          pending.get(remote),
+        );
+        messages.set(remote, message(row));
+        pending.delete(remote);
         return { id: remote };
       },
       getMe: async () => ({ id: 1, displayName: "Demo" }),
@@ -61,7 +72,17 @@ export async function fixture(page, rows, data) {
       },
       getFullChat: async (id) => (id === index.id ? index : chat),
       iterHistory: async function* (id) {
-        if (id === index.id) return;
+        if (id === index.id) {
+          for (const row of await window.historyRows())
+            if (row.indexText)
+              yield {
+                id: row.remote,
+                text: row.indexText,
+                sender: index,
+                chat: index,
+              };
+          return;
+        }
         let i = 0;
         for (const row of await window.historyRows()) {
           row.remote ??= 100000 + ++i;

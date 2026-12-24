@@ -29,7 +29,13 @@ import {
   pathOf,
 } from "../app/engine";
 import type { Item, Provider } from "../app/storage";
-import { phone, type Preferences, type Status } from "./worker";
+import {
+  ios,
+  startPhotoChecks,
+  phone,
+  type Preferences,
+  type Status,
+} from "./worker";
 import "./phone.css";
 const tabs = ["Photos", "Files", "Backup", "Settings"];
 const icons = [Images, Folder, CloudUpload, Settings];
@@ -70,7 +76,7 @@ function Backup({
       reload();
     } catch {
       say(
-        "Could not apply this change. Check Android permissions and try again.",
+        "Could not apply this change. Check photo permissions and try again.",
       );
     } finally {
       lock(false);
@@ -136,7 +142,7 @@ function Backup({
             <h2>Photo access</h2>
             <p>
               {info.access === "None"
-                ? "Choose what Android can share with VaultWoven."
+                ? "Choose what your device can share with VaultWoven."
                 : info.access === "Selected"
                   ? "Limited access. New photos outside your selection won’t be copied."
                   : info.access + " · " + rows.length + " albums available"}
@@ -150,7 +156,7 @@ function Backup({
                   if (res.access !== "None") await list();
                   else
                     say(
-                      "Access denied. Allow photos and videos in Android Settings.",
+                      "Access denied. Allow photos and videos in system settings.",
                     );
                 })
               }
@@ -205,8 +211,10 @@ function Backup({
               ),
             )}
             <p>
-              Telegram cloud channels are not end-to-end encrypted. Android
-              schedules checks and may delay uploads.
+              Telegram cloud channels are not end-to-end encrypted.{" "}
+              {ios
+                ? "Keep VaultWoven open for uploads. iOS can schedule checks and notify you when more files are ready. iCloud originals may need to download first."
+                : "Android schedules checks and may delay uploads."}
             </p>
             <button
               disabled={busy || info.access === "None" || !draft.albums.length}
@@ -247,12 +255,23 @@ function App() {
     void phone.appearance({ dark: !p || dark }).catch(() => {});
   }, [dark, p]);
   const imports = useQueue(p, refresh);
+  useEffect(() => {
+    if (!ios || !p || state?.key !== p.key || !state.enabled) return;
+    const failed = () =>
+      say("Photo checks interrupted. Open Backup to review access.");
+    window.addEventListener("backupUnavailable", failed);
+    const stop = startPhotoChecks(p.key);
+    return () => {
+      stop();
+      window.removeEventListener("backupUnavailable", failed);
+    };
+  }, [p, state?.enabled, state?.key]);
   const seq = useRef(0);
   function reload() {
     void phone
       .status()
       .then((s) => status({ ...defaults, ...s }))
-      .catch(() => say("Android backup service unavailable."));
+      .catch(() => say("Device backup service unavailable."));
   }
   async function refresh() {
     if (!p) return;
@@ -351,7 +370,7 @@ function App() {
   async function save(i: Item) {
     if (!p || busy) return;
     lock(true);
-    say("Saving to Downloads…");
+    say("Saving file…");
     try {
       let written = 0;
       let pending: string | undefined;
@@ -377,9 +396,13 @@ function App() {
         first: written === 0,
         last: true,
       });
-      say("Saved to Downloads.");
+      say(ios ? "Saved to Files." : "Saved to Downloads.");
     } catch {
-      say("Could not save the original. Check storage and connection.");
+      say(
+        ios
+          ? "Export cancelled or unavailable."
+          : "Could not save the original. Check storage and connection.",
+      );
     } finally {
       lock(false);
     }
@@ -402,12 +425,12 @@ function App() {
           <h2>Privacy</h2>
           <p>
             Sign in directly with Telegram. Your session stays in this app. Your
-            files and metadata go to your own private channel. Cloud channels
-            are not end-to-end encrypted.
+            files and recovery index go to your private Telegram channels. Cloud
+            channels are not end-to-end encrypted.
           </p>
           <p>
             Automatic backup only starts after you approve albums. Pause it in
-            Backup, revoke photo access in Android Settings or disconnect in
+            Backup, revoke photo access in system settings or disconnect in
             Settings. Clearing app data removes local preferences and progress.
             It leaves Telegram messages intact.
           </p>
@@ -441,7 +464,7 @@ function App() {
   );
   const selected = rows.filter((i) => ids.includes(i.id));
   return (
-    <div className={"phone " + (dark ? "dark" : "")}>
+    <div className={"phone " + (ios ? "ios " : "") + (dark ? "dark" : "")}>
       <header>
         <img alt="" width="30" src="/icon.svg" />
         VaultWoven

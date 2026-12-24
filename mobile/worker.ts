@@ -1,8 +1,9 @@
-import { registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { library } from "../app/telegram";
 import { processTask, get, uuid, type Task, type Control } from "../app/engine";
 import type { Provider } from "../app/storage";
 
+export const ios = Capacitor.getPlatform() === "ios";
 export type Preferences = {
   enabled: boolean;
   wifi: boolean;
@@ -31,6 +32,8 @@ type Source = {
   captured: number;
 };
 export const phone = registerPlugin<{
+  next(options: { key: string }): Promise<{ source?: Source } | undefined>;
+  finish(options: { token: string; ok: boolean }): Promise<void>;
   appearance(options: { dark: boolean }): Promise<void>;
   status(): Promise<Status>;
   access(): Promise<Status>;
@@ -79,7 +82,7 @@ window.vwStart = async (s) => {
     const job = (await get<Task>("meta", jobKey)) ?? {
       id: uuid(),
       path: s.album + "/" + s.name,
-      origin: "Android",
+      origin: ios ? "iOS" : "Android",
       size: s.size,
       modified: s.modified,
       captured: s.captured || undefined,
@@ -131,3 +134,34 @@ window.vwStart = async (s) => {
     active = "";
   }
 };
+
+export function startPhotoChecks(key: string) {
+  let stopped = false,
+    timer: number | undefined,
+    token = "";
+  async function tick() {
+    try {
+      if (stopped || document.hidden || active) return;
+      const job = await phone.next({ key });
+      if (!job?.source) return;
+      const source = job.source;
+      token = source.token;
+      try {
+        if (!stopped && source.key === key) await window.vwStart(source);
+      } finally {
+        await phone.finish({ token, ok: window.vwResult === token + ":ok" });
+        token = "";
+      }
+    } catch {
+      if (!stopped) window.dispatchEvent(new Event("backupUnavailable"));
+    } finally {
+      if (!stopped) timer = window.setTimeout(tick, 2500);
+    }
+  }
+  void tick();
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    if (token) window.vwCancel(token);
+  };
+}

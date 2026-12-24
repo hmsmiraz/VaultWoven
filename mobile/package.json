@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "test": "node test.mjs",
+    "build:ios": "node build.mjs && cap sync ios",
+    "test:ios": "node test.mjs ios",
     "build": "node build.mjs && cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.2",
     "@capacitor/cli": "^8.7.2",
     "@capacitor/core": "^8.7.2",
+    "@capacitor/ios": "^8.7.2",
     "esbuild": "^0.28.2"
   },
   "devDependencies": {

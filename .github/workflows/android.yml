@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
@@ -25,18 +25,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Check Android SDK on the hosted runner
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          fi
       - run: npm ci && npm ci --prefix mobile
       - run: npm run typecheck && npx tsc -p mobile/tsconfig.json && npm test && npm --prefix mobile test
       - name: Build packaged client
+        id: client
         env:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
           if [ -z "$TELEGRAM_API_ID" ] || [ -z "$TELEGRAM_API_HASH" ]; then
-            echo "::error::Set TELEGRAM_API_ID and TELEGRAM_API_HASH in Actions secrets."
-            exit 1
+            echo "::warning::Using test credentials. APK publication disabled until Telegram secrets are configured."
+            export TELEGRAM_API_ID=12345 TELEGRAM_API_HASH=00000000000000000000000000000000
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
           npm --prefix mobile run build
           cd mobile && node check-package.mjs
@@ -44,6 +50,7 @@ jobs:
         working-directory: mobile/android
         run: bash gradlew --no-daemon testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
+        if: steps.client.outputs.publish == 'true'
         with:
           name: VaultWoven-Android-debug
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk

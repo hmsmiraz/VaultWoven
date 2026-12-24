@@ -30,7 +30,7 @@ await build({
   outdir: "www",
   bundle: true,
   platform: "browser",
-  target: "chrome100",
+  target: ["chrome100", "safari16.4"],
   format: "esm",
   splitting: true,
   minify: true,

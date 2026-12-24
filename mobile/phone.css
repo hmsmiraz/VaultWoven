@@ -514,3 +514,19 @@
 .phone .pickTile[aria-pressed="true"] span {
   background: #6d28d9;
 }
+
+.ios.phone {
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.ios.phone input,
+.ios.phone select {
+  font-size: 16px;
+}
+@supports (-webkit-touch-callout: none) {
+  .signin .signin-left {
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}

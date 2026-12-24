@@ -2,6 +2,7 @@
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
+const platform = process.argv[2] === "ios" ? "ios" : "android";
 const bundle = await build({
   entryPoints: ["main.tsx"],
   outdir: "virtual",
@@ -23,7 +24,7 @@ const bundle = await build({
         );
         b.onLoad({ filter: /.*/, namespace: "fake" }, ({ path }) => ({
           contents: path.startsWith("@")
-            ? "export const registerPlugin=()=>window.testPhone"
+            ? `export const Capacitor={getPlatform:()=>"${platform}"};export const registerPlugin=()=>window.testPhone`
             : 'export function connect(){return {getMe:async()=>({displayName:"Device test"})}};export async function library(){return window.channel}',
         }));
       },
@@ -57,6 +58,10 @@ try {
       read: async (row) => items.get(row.id).file,
     };
     window.testPhone = {
+      next: async () => {
+        window.checks = (window.checks || 0) + 1;
+        return {};
+      },
       appearance: async () => {},
       status: async () => ({ ...state }),
       access: async () => {
@@ -86,26 +91,45 @@ try {
   await page.getByRole("checkbox", { name: /Camera/ }).check();
   await button("Enable automatic backup").click();
   await button("Pause").waitFor();
+  if (platform === "ios") await page.waitForFunction(() => window.checks > 0);
   assert.deepEqual(
     await page.evaluate(async () => (await window.testPhone.status()).albums),
     ["camera"],
   );
-  await page.evaluate(() =>
-    window.vwStart({
+  const sample = {
+    token: "test",
+    key: "tg:-7",
+    name: "test.png",
+    album: "Camera",
+    fingerprint: "one",
+    size: 500000,
+    modified: 3,
+    mime: "image/png",
+  };
+  if (platform === "ios") {
+    await page.evaluate((source) => {
+      window.testPhone.finish = async (result) => {
+        window.receipt = result;
+      };
+      window.testPhone.next = async () => {
+        window.testPhone.next = async () => ({});
+        return { source };
+      };
+    }, sample);
+    await page.waitForFunction(() => window.receipt);
+    assert.deepEqual(await page.evaluate(() => window.receipt), {
       token: "test",
-      key: "tg:-7",
-      name: "test.png",
-      album: "Camera",
-      fingerprint: "one",
-      size: 500000,
-      modified: 3,
-      mime: "image/png",
-    }),
-  );
+      ok: true,
+    });
+  } else await page.evaluate((source) => window.vwStart(source), sample);
   assert.equal(await page.evaluate(() => window.vwResult), "test:ok");
   assert.equal(
     await page.evaluate(async () => (await window.channel.list()).length),
     1,
+  );
+  assert.equal(
+    await page.evaluate(async () => (await window.channel.list())[0].origin),
+    platform === "ios" ? "iOS" : "Android",
   );
   await page.evaluate(() => window.vwStart({ token: "other", key: "tg:-8" }));
   assert.equal(await page.evaluate(() => window.vwResult), "other:failed");
@@ -217,7 +241,8 @@ try {
     2,
   );
   console.log(
-    "Android UI consent, album scope, transfer, wrong account rejection, pause and navigation passed",
+    platform +
+      " UI consent, album scope, transfer, wrong account rejection, pause and navigation passed",
   );
 } finally {
   await browser.close();

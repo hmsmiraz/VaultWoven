@@ -16,7 +16,11 @@ New single-file photo and video backups have no caption. Telegram displays the o
 
 Open **Settings** and choose a source. For Google Photos, use **Choose or add a Google account** to sign in through Google. Export only Google Photos with Takeout, or download individual photos and videos. Repeat for each account. **Save account shortcuts** stores email addresses on this device for the current Telegram channel. Select a shortcut before choosing downloaded files to group them in a separate account folder. Verify the email in Google before exporting. Shortcuts do not grant photo access or verify which account a file came from. Removing one leaves backups intact.
 
-For Apple Photos, select originals or download an export from iCloud Photos. Choose files or ZIP archives, including sidecars where available. Each file can be up to 128 MiB. Review one batch at a time in **Transfers** on the web or **Backup** on Android. Check the Telegram destination and tap **Upload queue to Telegram**. Keep the app open until verification finishes. These imports are manual. Android automatic backup applies only to permitted device albums.
+For Apple Photos, select originals or download an export from iCloud Photos. Choose files or ZIP archives, including sidecars where available. Each file can be up to 128 MiB. Review one batch at a time in **Transfers** on the web or **Backup** on Android or iOS. Check the Telegram destination and tap **Upload queue to Telegram**. Keep the app open until verification finishes. These imports are manual. Mobile automatic backup applies only to permitted device albums.
+
+## iPhone and iPad
+
+The [iOS project and setup guide](mobile/ios/README.md) cover Photos permissions, album backup, Telegram originals and export to Files. Keep the app open for uploads. Background refresh can remind you of new items. A signed device build requires Xcode and an Apple signing team.
 
 ## Android
 

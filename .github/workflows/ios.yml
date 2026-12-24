@@ -1,0 +1,54 @@
+name: VaultWoven iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["mobile/**", "app/**", "package*.json", ".github/workflows/ios.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: vaultwoven-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      TELEGRAM_API_ID: "12345"
+      TELEGRAM_API_HASH: "00000000000000000000000000000000"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - run: npm ci && npm ci --prefix mobile
+      - run: npm run typecheck && npx tsc -p mobile/tsconfig.json
+      - run: npm --prefix mobile run test:ios
+      - run: npm --prefix mobile run build:ios
+      - name: Compile native simulator application
+        working-directory: mobile/ios/App
+        run: |
+          plutil -lint App/Info.plist
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/vw" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Launch on an iPhone simulator
+        run: |
+          device=$(xcrun simctl list devices available -j | node -pe "Object.values(JSON.parse(require('fs').readFileSync(0,'utf8')).devices).flat().find(d=>d.name.startsWith('iPhone')).udid")
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$RUNNER_TEMP/vw/Build/Products/Debug-iphonesimulator/App.app"
+          pid=$(xcrun simctl launch "$device" app.vaultwoven.mobile | awk '{print $NF}')
+          sleep 10
+          kill -0 "$pid"
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/launch.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-launch
+          path: ${{ runner.temp }}/launch.png
+          retention-days: 7

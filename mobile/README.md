@@ -1,5 +1,7 @@
 # VaultWoven for Android
 
+For iPhone and iPad, see the [iOS setup guide](ios/README.md).
+
 The Android app uses its own bundled interface. It needs no running PC, Vercel deployment, account database or media relay. The web and mobile clients read the same private Telegram channel. A phone sign-in creates its own Telegram session.
 
 ## Telegram thumbnails
@@ -10,7 +12,7 @@ New single-file photo and video backups have no caption. Telegram displays the o
 
 Open **Settings** and choose a source. For Google Photos, use **Choose or add a Google account** to sign in through Google. Export only Google Photos with Takeout, or download individual photos and videos. Repeat for each account. **Save account shortcuts** stores email addresses on this device for the current Telegram channel. Select a shortcut before choosing downloaded files to group them in a separate account folder. Verify the email in Google before exporting. Shortcuts do not grant photo access or verify which account a file came from. Removing one leaves backups intact.
 
-For Apple Photos, select originals or download an export from iCloud Photos. Choose files or ZIP archives, including sidecars where available. Each file can be up to 128 MiB. Review one batch at a time in **Transfers** on the web or **Backup** on Android. Check the Telegram destination and tap **Upload queue to Telegram**. Keep the app open until verification finishes. These imports are manual. Android automatic backup applies only to permitted device albums.
+For Apple Photos, select originals or download an export from iCloud Photos. Choose files or ZIP archives, including sidecars where available. Each file can be up to 128 MiB. Review one batch at a time in **Transfers** on the web or **Backup** on Android or iOS. Check the Telegram destination and tap **Upload queue to Telegram**. Keep the app open until verification finishes. These imports are manual. Mobile automatic backup applies only to permitted device albums.
 
 ## First backup
 
@@ -19,7 +21,7 @@ For Apple Photos, select originals or download an export from iCloud Photos. Cho
 3. In **Backup**, choose photos and videos. Grant full access for future camera photos or limit access to specific items. Android can only supply media you have authorized.
 4. Select **Camera**, another album or **All accessible albums**. Photo backup is the default. Enable videos if wanted. Wi-Fi only and low-battery protection start enabled.
 5. Choose **Enable automatic backup** and optionally allow notifications. **Pause** stops scheduled work. Enable it again to resume from saved checkpoints. **Check now** requests a new scan subject to the same constraints.
-6. Use **Photos** to browse thumbnails and **Files** to search paths. The download icon writes to Downloads. The web app provides broader management tools including trash, renaming, ZIP export and permanent deletion.
+6. Use **Photos** to browse thumbnails and **Files** to search paths. The download icon writes to Downloads. Use Select in either tab to delete Telegram backups permanently. The web app also provides trash, renaming and ZIP export.
 
 ## Behavior and limits
 
