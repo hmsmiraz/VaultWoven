@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import Script from "next/script";
+import GoogleSources from "./google-sources";
 import type { Provider } from "./storage";
 import { fmt } from "./queue";
 import { pick, Notice, pickerApproved } from "./google";
@@ -16,15 +16,18 @@ type Progress = {
   index: number;
   duplicates: number;
   skipped: number;
+  folder?: string;
   destination?: string;
 };
 export default function Photos({
+  review,
   transfers,
   target,
   busy,
   lock,
   importFile,
 }: {
+  review?: () => void;
   transfers: boolean;
   target?: Provider;
   busy: boolean;
@@ -49,10 +52,26 @@ export default function Photos({
   const stop = useRef<AbortController | null>(null),
     hold = useRef(false);
   const log = useRef<string[]>([]);
+  const [folder, selectFolder] = useState("");
   const [allowed, enable] = useState(false);
   useEffect(() => {
-    enable(pickerApproved());
+    if (!review && pickerApproved()) {
+      enable(true);
+      if (
+        !document.querySelector(
+          'script[src="https://accounts.google.com/gsi/client"]',
+        )
+      ) {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.onerror = () => setGoogle("Unavailable");
+        document.head.append(script);
+      }
+    }
   }, []);
+  useEffect(() => {
+    if (!target) selectFolder("");
+  }, [target]);
   const statusFor = (s: Source) =>
     s === "Apple Photos" ? setApple : setGoogle;
   const batch = queue?.batch;
@@ -61,6 +80,12 @@ export default function Photos({
     return () => stop.current?.abort();
   }, []);
   useEffect(() => () => batch?.close(), [batch]);
+  useEffect(() => {
+    if (queue?.destination && queue.destination !== target?.key + "/library") {
+      clear();
+      say("Selection cleared after changing Telegram accounts.");
+    }
+  }, [target?.key, queue?.destination]);
   function clear() {
     if (batch)
       statusFor(batch.source)(
@@ -125,12 +150,14 @@ export default function Photos({
         }
         setQueue({
           batch: next,
+          folder: source === "Google Takeout" ? folder : "",
+          destination: target ? target.key + "/library" : undefined,
           index: 0,
           duplicates: 0,
           skipped: next.skipped,
         });
         status("Consent needed");
-        say("Review the destination and files in Transfers before uploading.");
+        say("Review the destination and files before uploading.");
         return;
       }
       if (!target || !queue || !batch)
@@ -159,7 +186,8 @@ export default function Photos({
           queue.skipped++;
           result(job.path + " · empty or over 128 MiB");
         } else {
-          const prefix = batch.source + "/";
+          const prefix =
+            batch.source + "/" + (queue.folder ? queue.folder + "/" : "");
           const duplicate = await importFile(
             file,
             prefix + job.path,
@@ -216,8 +244,11 @@ export default function Photos({
     source: "Apple Photos" | "Google Takeout",
     folder: boolean,
     title: string,
+    media = false,
   ) {
-    const id = source.replace(" ", "-") + (folder ? "-folder" : "-files");
+    const id = media
+      ? "google-media"
+      : source.replace(" ", "-") + (folder ? "-folder" : "-files");
     return (
       <>
         <button
@@ -236,7 +267,7 @@ export default function Photos({
             ? { webkitdirectory: "" }
             : {
                 accept:
-                  source === "Apple Photos"
+                  media || source === "Apple Photos"
                     ? "image/*,video/*,.heic,.heif,.mov,.zip,.json,.xmp,.aae,.csv"
                     : ".zip",
               })}
@@ -251,13 +282,6 @@ export default function Photos({
   }
   return (
     <>
-      {allowed && (
-        <Script
-          src="https://accounts.google.com/gsi/client"
-          strategy="afterInteractive"
-          onError={() => setGoogle("Unavailable")}
-        />
-      )}
       <div hidden={transfers}>
         <div className="provider">
           <img src="/google-photos.png" alt="" />
@@ -266,7 +290,7 @@ export default function Photos({
             <p>
               {allowed
                 ? "Select up to 128 MiB for review in this tab or use an export."
-                : "Direct selection awaits approval. Export Google Photos from "}
+                : "Select downloaded media or export your library with "}
               {!allowed && (
                 <a
                   href="https://takeout.google.com/"
@@ -288,6 +312,14 @@ export default function Photos({
                 </a>
               </p>
             )}
+            {target && (
+              <GoogleSources
+                key={target.key}
+                channel={target.key}
+                disabled={busy || !!queue}
+                select={selectFolder}
+              />
+            )}
             <em data-ok={google === "Imported"}>
               {!allowed &&
               ["Consent needed", "Disconnected"].includes(google) &&
@@ -305,8 +337,14 @@ export default function Photos({
                 Connect Google Photos
               </button>
             )}
+            {chooser(
+              "Google Takeout",
+              false,
+              "Choose Google photos and videos",
+              true,
+            )}
             {chooser("Google Takeout", false, "Import Takeout ZIP")}
-            {chooser("Google Takeout", true, "Takeout folder")}
+            {!review && chooser("Google Takeout", true, "Takeout folder")}
           </div>
         </div>
         <div className="provider">
@@ -328,7 +366,7 @@ export default function Photos({
           </div>
           <div className="actions import-actions">
             {chooser("Apple Photos", false, "Import from Apple Photos")}
-            {chooser("Apple Photos", true, "Apple export folder")}
+            {!review && chooser("Apple Photos", true, "Apple export folder")}
           </div>
         </div>
       </div>
@@ -347,11 +385,16 @@ export default function Photos({
         {queue && batch && (
           <>
             <strong>
-              {batch.source} · {batch.jobs.length - queue.index} queued
+              {batch.source} {queue.folder} · {batch.jobs.length - queue.index}{" "}
+              queued
             </strong>
             {!transfers && (
               <p>
-                <a href="#Transfers">Review and upload in Transfers</a>
+                {review ? (
+                  <button onClick={review}>Review in Backup</button>
+                ) : (
+                  <a href="#Transfers">Review and upload in Transfers</a>
+                )}
               </p>
             )}
             <div hidden={!transfers}>

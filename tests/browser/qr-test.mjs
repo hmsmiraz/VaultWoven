@@ -130,7 +130,27 @@ for (const channel of ["chrome", "msedge"]) {
         token: new Uint8Array(32).fill(255),
         expires: Date.now() / 1000 + 30,
       });
+      let index = JSON.parse(sessionStorage.index || "null");
+      let entries = JSON.parse(sessionStorage.entries || "[]");
+      window.indexRows = () =>
+        entries.map((m) => JSON.parse(m.text.slice(5)).caption);
       window.fake = {
+        createChannel: async ({ title, description }) => {
+          index = { ...channel, id: -999, title, bio: description };
+          sessionStorage.index = JSON.stringify(index);
+          return index;
+        },
+        sendText: async (id, text) => {
+          if (id !== index.id) throw Error("wrong index");
+          const row = {
+            id: (entries.at(-1)?.id || 0) + 1,
+            text,
+            sender: index,
+          };
+          entries.push(row);
+          sessionStorage.entries = JSON.stringify(entries);
+          return row;
+        },
         logOut: async () => sessionStorage.removeItem("signed"),
         sendCode: async ({ phone }) => {
           if (phone !== "+12025550123") throw Error("INVALID");
@@ -151,12 +171,20 @@ for (const channel of ["chrome", "msedge"]) {
         },
         iterDialogs: async function* () {
           yield { peer: channel };
+          if (index) yield { peer: index };
         },
-        getFullChat: async () => ({
-          ...channel,
-          membersCount: window.shared ? 2 : 1,
-        }),
-        iterHistory: async function* () {
+        getFullChat: async (id) =>
+          id === index?.id
+            ? index
+            : {
+                ...channel,
+                membersCount: window.shared ? 2 : 1,
+              },
+        iterHistory: async function* (id) {
+          if (id === index?.id) {
+            yield* entries;
+            return;
+          }
           if (window.oldFile) {
             yield window.sent[52];
             if (window.sent[54]) yield window.sent[54];
@@ -174,6 +202,11 @@ for (const channel of ["chrome", "msedge"]) {
         downloadAsBuffer: async (m) =>
           new Uint8Array(await window.payload[m.fileId].arrayBuffer()),
         deleteMessagesById: async (id, ids) => {
+          if (id === index?.id) {
+            entries = entries.filter((e) => !ids.includes(e.id));
+            sessionStorage.entries = JSON.stringify(entries);
+            return;
+          }
           if (id !== channel.id) throw Error();
           window.deleted = ids;
           for (const id of ids) delete window.sent[id];
@@ -211,7 +244,7 @@ for (const channel of ["chrome", "msedge"]) {
                     ? 53
                     : 51,
             chat: channel,
-            text: m.caption.text ?? m.caption,
+            text: m.caption?.text ?? m.caption ?? "",
             sender: { id },
             media: { fileId: "test", type: m.type },
           };
@@ -219,6 +252,7 @@ for (const channel of ["chrome", "msedge"]) {
             message.id = 60 + Object.keys(window.sent || {}).length;
           window.payload ??= {};
           message.media.fileId = message.id;
+          message.media.uniqueFileId = "unique" + message.id;
           window.payload[message.id] = m.file;
           window.sent ??= {};
           window.sent[message.id] = message;
@@ -340,6 +374,10 @@ for (const channel of ["chrome", "msedge"]) {
     );
     assert.equal(await p.evaluate(() => window.thumb), "image/jpeg");
     assert.equal(await p.evaluate(() => window.extra), undefined);
+    assert.deepEqual(
+      await p.evaluate(() => [window.sent[52].text, window.sent[53].text]),
+      ["", ""],
+    );
     await p.evaluate(() => {
       const original = window.sent[52];
       window.sent[81] = {
@@ -520,8 +558,13 @@ for (const channel of ["chrome", "msedge"]) {
     await click("Upload queue to Telegram");
     await p.getByText(/2 uploaded/).waitFor();
     const selected = await p.evaluate(() =>
-      Object.values(window.sent)
-        .map((m) => JSON.parse(m.text.slice(4)))
+      [
+        ...window.indexRows(),
+        ...Object.values(window.sent)
+          .map((m) => m.text)
+          .filter((t) => t.startsWith("VW1 ")),
+      ]
+        .map((t) => JSON.parse(t.slice(4)))
         .filter((m) => m.name.startsWith("sun.")),
     );
     assert.equal(selected.length, 2);

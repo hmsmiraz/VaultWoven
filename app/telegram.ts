@@ -33,14 +33,18 @@ export async function library(create: boolean): Promise<Provider> {
   }
   if (candidates.size !== 1) throw Error("library");
   const [id] = candidates;
-  async function validate() {
-    const c = await tg.getFullChat(id);
+  async function validate(
+    chatId = id,
+    expectedTitle = title,
+    expectedBio = marker,
+  ) {
+    const c = await tg.getFullChat(chatId);
     if (
       !c.isCreator ||
       c.chatType !== "channel" ||
       c.linkedChat != null ||
-      c.title !== title ||
-      c.bio !== marker ||
+      c.title !== expectedTitle ||
+      c.bio !== expectedBio ||
       c.username ||
       c.usernames?.some((u) => u.active) ||
       c.membersCount !== 1
@@ -48,6 +52,65 @@ export async function library(create: boolean): Promise<Provider> {
       throw Error("unsafe");
   }
   await validate();
+
+  const indexTitle = "VaultWoven Backup Index";
+  const indexBio = marker + " / media " + id;
+  let indexId: number | undefined;
+  async function indexChannel(write: boolean) {
+    if (!indexId) {
+      const matches = new Set<number>();
+      for await (const { peer } of tg.iterDialogs({ archived: "keep" })) {
+        if (peer.type === "chat" && peer.title === indexTitle)
+          matches.add(peer.id);
+      }
+      if (matches.size > 1) throw Error("Ambiguous index");
+      indexId = [...matches][0];
+      if (!indexId && write)
+        indexId = (
+          await tg.createChannel({ title: indexTitle, description: indexBio })
+        ).id;
+    }
+    if (indexId) await validate(indexId, indexTitle, indexBio);
+    return indexId;
+  }
+  type RecordEntry = { post: number; unique: string; caption: string };
+  const records = new Map<number, RecordEntry>();
+  async function readIndex() {
+    const channel = await indexChannel(false);
+    if (!channel) return;
+    const next = new Map<number, RecordEntry>();
+    for await (const m of tg.iterHistory(channel)) {
+      if (
+        !m.text.startsWith("VWI1 ") ||
+        (m.sender.id !== channel && m.sender.id !== user.id)
+      )
+        continue;
+      const { remote, unique, caption } = JSON.parse(m.text.slice(5));
+      if (
+        !Number.isSafeInteger(remote) ||
+        !unique ||
+        typeof caption !== "string" ||
+        !caption.startsWith("VW1 ") ||
+        next.has(remote)
+      )
+        throw Error("Invalid index");
+      next.set(remote, { post: m.id, unique, caption });
+    }
+    records.clear();
+    for (const [key, value] of next) records.set(key, value);
+  }
+  function captionFor(m: import("@mtcute/web").Message) {
+    const record = records.get(m.id);
+    if (!record) return m.text;
+    if (
+      m.text ||
+      !m.media ||
+      !("uniqueFileId" in m.media) ||
+      m.media.uniqueFileId !== record.unique
+    )
+      throw Error("Changed media");
+    return record.caption;
+  }
   const source = id;
   const check = validate;
   const previewText = (item: Item) =>
@@ -132,10 +195,12 @@ export async function library(create: boolean): Promise<Provider> {
     accountName: user.displayName || user.username || "Telegram",
     async list() {
       await validate();
+      await readIndex();
       const files: Item[] = [];
       const previews = new Map<string, number>();
       for await (const m of tg.iterHistory(id)) {
-        const direct = nativeItem(m);
+        const text = captionFor(m);
+        const direct = records.has(m.id) ? undefined : nativeItem(m);
         if (direct) {
           files.push(direct);
           continue;
@@ -147,13 +212,13 @@ export async function library(create: boolean): Promise<Provider> {
         )
           previews.set(m.text, m.id);
         if (
-          !m.text.startsWith("VW1 ") ||
+          !text.startsWith("VW1 ") ||
           !m.media ||
           (m.sender.id !== id && m.sender.id !== user.id)
         )
           continue;
         try {
-          const i = JSON.parse(m.text.slice(4));
+          const i = JSON.parse(text.slice(4));
           if (
             i.v === 1 &&
             (!i.kind || ["part", "commit", "purge"].includes(i.kind)) &&
@@ -183,6 +248,9 @@ export async function library(create: boolean): Promise<Provider> {
       const thumb = i.mime.startsWith("image/")
         ? await thumbnail(file).catch(() => undefined)
         : undefined;
+      const clean = !i.kind && /^(image|video)\//.test(i.mime);
+      const channel = clean ? await indexChannel(true) : undefined;
+      if (channel) await check();
       const message = await tg.sendMedia(
         id,
         InputMedia.document(
@@ -190,19 +258,35 @@ export async function library(create: boolean): Promise<Provider> {
           {
             fileName: file.name,
             thumb,
-            caption: {
-              text: caption,
-              entities: [
-                {
-                  _: "messageEntitySpoiler",
-                  offset: 0,
-                  length: caption.length,
+            caption: clean
+              ? undefined
+              : {
+                  text: caption,
+                  entities: [
+                    {
+                      _: "messageEntitySpoiler",
+                      offset: 0,
+                      length: caption.length,
+                    },
+                  ],
                 },
-              ],
-            },
           },
         ),
       );
+      if (channel) {
+        const media = message.media;
+        if (!media || !("uniqueFileId" in media) || !media.uniqueFileId)
+          throw Error("Missing media identity");
+        const unique = media.uniqueFileId;
+        const text =
+          "VWI1 " + JSON.stringify({ remote: message.id, unique, caption });
+        await validate(channel, indexTitle, indexBio);
+        const receipt = await tg.sendText(channel, text, {
+          disableWebPreview: true,
+          silent: true,
+        });
+        records.set(message.id, { post: receipt.id, unique, caption });
+      }
       i.remote = message.id;
     },
     async deletePhotos(items, previewOnly = false) {
@@ -223,26 +307,27 @@ export async function library(create: boolean): Promise<Provider> {
           m &&
           m.chat.id === id &&
           nativeItem(m)?.id === i.id &&
-          i.mime.startsWith("image/")
+          nativeItem(m)?.mime === i.mime
         )
           continue;
         if (
           !m?.media ||
           m.chat.id !== id ||
-          !m.text.startsWith("VW1 ") ||
+          !captionFor(m).startsWith("VW1 ") ||
           (m.sender.id !== id && m.sender.id !== user.id)
         )
           throw Error("untrusted message");
-        const original = JSON.parse(m.text.slice(4));
+        const original = JSON.parse(captionFor(m).slice(4));
         if (
-          original.kind ||
+          original.kind !== i.kind ||
+          (original.kind && original.kind !== "part") ||
           original.v !== 1 ||
           original.source !== id ||
           original.id !== i.id ||
           original.sha !== i.sha ||
           original.name !== i.name ||
           original.mime !== i.mime ||
-          !i.mime.startsWith("image/")
+          original.size !== i.size
         )
           throw Error("changed");
       }
@@ -273,6 +358,13 @@ export async function library(create: boolean): Promise<Provider> {
       )
         throw Error("missing preview");
       await tg.deleteMessagesById(id, targets);
+      if (!previewOnly && indexId) {
+        const posts = items.flatMap((i) => records.get(i.remote!)?.post ?? []);
+        if (posts.length) {
+          await validate(indexId, indexTitle, indexBio);
+          await tg.deleteMessagesById(indexId, posts);
+        }
+      }
     },
     async *stream(i) {
       yield* tg.downloadAsIterable(await nativeMedia(i));

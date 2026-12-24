@@ -9,11 +9,13 @@ export default function Account({
   pending = "",
   onSetup,
   connected,
+  beforeLogout,
 }: {
   landing?: boolean;
   pending?: string;
   onSetup?: (name: string) => void;
   connected?: Provider;
+  beforeLogout?: () => Promise<unknown>;
   select: (p?: Provider) => void;
   disabled: boolean;
 }) {
@@ -107,6 +109,7 @@ export default function Account({
         }
       }
       if (action === "logout" || action === "switch") {
+        await beforeLogout?.();
         await tg.logOut();
 
         select();
@@ -271,7 +274,8 @@ export default function Account({
           {setup && (
             <p>
               Allow VaultWoven to find or create your private, owner-only
-              channel? Ordinary Telegram backups are not end-to-end encrypted.
+              channel and a separate private backup index for media details?
+              Ordinary Telegram backups are not end-to-end encrypted.
             </p>
           )}
           <em data-ok={ready}>
@@ -404,7 +408,8 @@ export default function Account({
           <>
             <p>
               Allow VaultWoven to find or create your private, owner-only
-              channel? Backups go directly to Telegram cloud storage and are not
+              channel and a separate private backup index for media details?
+              Backups go directly to Telegram cloud storage and are not
               end-to-end encrypted.
             </p>
             <button disabled={busy} onClick={() => run("library")}>

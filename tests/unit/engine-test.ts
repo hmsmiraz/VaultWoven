@@ -49,6 +49,55 @@ async function test() {
     await put("files", "demo/" + j.id, file);
     return j;
   }
+  // Android supplies file slices on demand and persists only progress.
+  const camera = new File([new Uint8Array(block + 7).fill(42)], "clip.mp4", {
+    type: "video/mp4",
+  });
+  const task: Task = {
+    id: uuid(),
+    path: "Camera/clip.mp4",
+    origin: "Android",
+    size: camera.size,
+    modified: camera.lastModified,
+    created: Date.now(),
+    state: "Queued",
+    done: 0,
+  };
+  const source = {
+    key: "demo/camera/1",
+    name: camera.name,
+    type: camera.type,
+    async read(start: number, end: number) {
+      assert(end - start <= block);
+      return camera.slice(start, end);
+    },
+  };
+  const pause = { stop: "" };
+  await processTask(
+    p,
+    task,
+    pause,
+    (r) => {
+      if (r.state === "Uploading" && r.done === block) pause.stop = "Paused";
+    },
+    source,
+  );
+  const pending = (await get<Task>("meta", source.key))!;
+  assert.equal(pending.state, "Paused");
+  assert.equal(await get("files", "demo/" + task.id), undefined);
+  await processTask(p, pending, {}, () => {}, source);
+  assert.equal(pending.state, "Complete");
+  const again = { ...task, id: uuid(), checkpoint: undefined };
+  await processTask(p, again, {}, () => {}, {
+    ...source,
+    key: "demo/camera/2",
+  });
+  assert.equal(again.reused, true);
+  assert.equal(saved.size, 3);
+  saved.clear();
+  console.log(
+    "Android source, bounded reads, pause, resume and duplicate skip passed",
+  );
   const data = new Uint8Array(block + 17).fill(99);
   const j = await stage("first/file.png", data);
   const control = { stop: "" };

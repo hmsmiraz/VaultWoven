@@ -90,8 +90,15 @@ export async function snapshot(p: Provider, force = false) {
     try {
       const blob = await p.read(marker);
       if ((await hash(blob)) !== marker.sha) throw Error("invalid");
-      for (const id of JSON.parse(await blob.text()).ids)
-        if (!objects.has(id)) purged.add(id);
+      const markerData = JSON.parse(await blob.text());
+      const blobGuard = new Map<string, string>(markerData.firstParts || []);
+      for (const id of markerData.ids)
+        if (
+          typeof id === "string" &&
+          !objects.has(id) &&
+          (!blobGuard.has(id) || !objects.has(blobGuard.get(id)!))
+        )
+          purged.add(id);
     } catch {
       /* Missing data still fails closed during replay. */
     }
@@ -317,6 +324,12 @@ export async function processTask(
   j: Task,
   control: Control,
   notify: (j: Task) => void,
+  source?: {
+    key: string;
+    name: string;
+    type: string;
+    read: (start: number, end: number) => Promise<Blob>;
+  },
 ) {
   const key = p.key + "/" + j.id;
   let started = performance.now();
@@ -329,7 +342,7 @@ export async function processTask(
         (done * 1000) / Math.max(50, performance.now() - started),
       ),
     });
-    await put("queue", key, j);
+    await put(source ? "meta" : "queue", source?.key ?? key, j);
     notify({ ...j });
   }
   function check() {
@@ -337,18 +350,27 @@ export async function processTask(
   }
   j.error = undefined;
   try {
-    const file = j.handle
-      ? await j.handle.getFile()
-      : await get<File>("files", key);
+    const file = source
+      ? {
+          name: source.name,
+          type: source.type,
+          size: j.size,
+          lastModified: j.modified,
+        }
+      : j.handle
+        ? await j.handle.getFile()
+        : await get<File>("files", key);
     if (!file || file.size !== j.size || file.lastModified !== j.modified)
       throw Error("Source missing");
+    const read = (start: number) =>
+      source
+        ? source.read(start, Math.min(j.size, start + block))
+        : Promise.resolve((file as File).slice(start, start + block));
     await update("Hashing", 0);
     const digest = sha256.create();
     for (let n = 0; n < file.size; n += block) {
       check();
-      digest.update(
-        new Uint8Array(await file.slice(n, n + block).arrayBuffer()),
-      );
+      digest.update(new Uint8Array(await (await read(n)).arrayBuffer()));
       await update("Hashing", Math.min(file.size, n + block));
     }
     const sha = bytesToHex(digest.digest());
@@ -394,7 +416,7 @@ export async function processTask(
         origin: j.origin,
         sha,
       };
-      if (item.mime.startsWith("image/"))
+      if (file instanceof File && item.mime.startsWith("image/"))
         try {
           const exif = await import("exifr");
           const data = await exif.parse(file, {
@@ -422,12 +444,15 @@ export async function processTask(
         for (let n = 0; n < Math.max(1, file.size); n += block) {
           check();
           const chunk = segments
-            ? new File(
-                [file.slice(n, n + block)],
-                "VW-" + j.id + "-" + n + ".part",
-                { type: "application/octet-stream" },
-              )
-            : file;
+            ? new File([await read(n)], "VW-" + j.id + "-" + n + ".part", {
+                type: "application/octet-stream",
+              })
+            : source
+              ? new File([await read(0)], source.name, {
+                  type: source.type,
+                  lastModified: j.modified,
+                })
+              : (file as File);
           const sum = await hash(chunk);
           const prior = j.checkpoint?.[parts.length];
           const part: Item = segments
@@ -490,7 +515,7 @@ export async function processTask(
     });
     j.complete = Date.now();
     await update("Complete", j.size);
-    await forget("files", key).catch(() => {});
+    if (!source) await forget("files", key).catch(() => {});
   } catch (e) {
     const reason =
       e instanceof Error &&
@@ -518,26 +543,51 @@ export async function purgePhotos(p: Provider, rows: Item[]) {
   if (!p.deletePhotos) throw Error("Unsupported");
   const current = await snapshot(p, true);
   if (current.warnings) throw Error("Incomplete library");
-  const originals = rows.map((i) => {
-    const paths = current.items.filter((x) => x.remote === i.remote);
-    const file = current.raw.find(
-      (x) => x.id === i.id && x.remote === i.remote,
-    );
+  const originals = rows.flatMap((i) => {
+    const live = current.items.find((x) => x.id === i.id);
     if (
-      paths.length !== 1 ||
-      !file ||
-      file.sha !== i.sha ||
-      paths[0].rev !== i.rev ||
-      file.kind
+      !live ||
+      live.remote !== i.remote ||
+      live.rev !== i.rev ||
+      live.sha !== i.sha ||
+      live.trashed
     )
-      throw Error("Shared or changed object");
-    return file;
+      throw Error("Changed object");
+    return (live.parts || [live]).map((part) => {
+      const file = current.raw.find(
+        (r) => r.id === part.id && r.remote === part.remote,
+      );
+      if (
+        !file ||
+        file.sha !== part.sha ||
+        file.physicalId ||
+        (file.kind && file.kind !== "part") ||
+        current.items.some(
+          (other) =>
+            other.id !== i.id &&
+            (other.parts || [other]).some((x) => x.remote === file.remote),
+        )
+      )
+        throw Error("Shared or changed object");
+      return file;
+    });
   });
+  if (
+    !originals.length ||
+    originals.length > 100 ||
+    new Set(originals.map((x) => x.remote)).size !== originals.length
+  )
+    throw Error("Invalid selection");
   // A deletion intent is effective only once the original has actually disappeared.
   const changed = rows.filter((i) => i.rev);
   if (changed.length) {
     const f = new File(
-      [JSON.stringify({ ids: changed.map((i) => i.id) })],
+      [
+        JSON.stringify({
+          ids: changed.map((i) => i.id),
+          firstParts: changed.map((i) => [i.id, i.parts?.[0]?.id || i.id]),
+        }),
+      ],
       "VaultWoven-deletion.json",
       { type: "application/json" },
     );

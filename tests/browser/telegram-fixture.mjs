@@ -41,13 +41,27 @@ export async function fixture(page, rows, data) {
       };
     }
     let messages = new Map();
+    const index = {
+      ...chat,
+      id: -124,
+      title: "VaultWoven Backup Index",
+      bio: chat.bio + " / media " + chat.id,
+    };
+    const pending = new Map();
     window.testChannel = {
+      sendText: async (_, text) => {
+        const { remote, caption } = JSON.parse(text.slice(5));
+        await window.upload(JSON.parse(caption.slice(4)), pending.get(remote));
+        return { id: remote };
+      },
       getMe: async () => ({ id: 1, displayName: "Demo" }),
       iterDialogs: async function* () {
         yield { peer: chat };
+        yield { peer: index };
       },
-      getFullChat: async () => chat,
-      iterHistory: async function* () {
+      getFullChat: async (id) => (id === index.id ? index : chat),
+      iterHistory: async function* (id) {
+        if (id === index.id) return;
         let i = 0;
         for (const row of await window.historyRows()) {
           row.remote ??= 100000 + ++i;
@@ -60,6 +74,12 @@ export async function fixture(page, rows, data) {
       downloadAsBuffer: async (m) =>
         new Uint8Array(await window.payload(m.fileId)),
       sendMedia: async (_, m) => {
+        if (!m.caption) {
+          const remote = (await window.historyRows()).length + 1;
+          const bytes = Array.from(new Uint8Array(await m.file.arrayBuffer()));
+          pending.set(remote, bytes);
+          return { id: remote, media: { uniqueFileId: String(remote) } };
+        }
         const item = message(
           await window.upload(
             JSON.parse(m.caption.text.slice(4)),

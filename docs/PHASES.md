@@ -1,5 +1,11 @@
 # VaultWoven acceptance notes
 
+## Phase 8 - Android gallery backup
+
+The Capacitor app packages a compact React interface and shares the Telegram storage and verification code with the web app. The Kotlin plugin uses MediaStore for authorized albums and WorkManager for scheduled checks, retry and notification updates. The Android build workflow produces a debug APK. The [Android guide](../mobile/README.md) covers configuration, limitations and device acceptance. App-level vault encryption remains retired by design.
+
+The initial APK reached the sign-in screen in an Android 37 emulator. Isolated tests cover the packaged assets, simulated account and album approval, upload checkpoints and duplicate reuse. A real Telegram round trip, locked-screen behavior, reboot, battery restrictions and permissions on a physical device remain open.
+
 ## Phase 7.5 - Telegram-only web application
 
 The current web client uses Telegram for all backup content and channel history for recovery. The local file API, database services, encrypted vault and link relay have been retired. Browser storage holds the Telegram session, pending transfers, checksums, cached manifests and device preferences. The web app reads direct channel photos and videos on rescan. Android gallery permissions and background transfers belong to a future release.

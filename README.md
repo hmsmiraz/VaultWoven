@@ -8,6 +8,20 @@ Back up files, photos and videos directly from your browser to a private channel
 
 ![Overview with four summary cards and an empty three-day gallery](SS/Recent-photos.png)
 
+## Telegram thumbnails
+
+New single-file photo and video backups have no caption. Telegram displays the original file with its filename, size and a thumbnail where supported. VaultWoven creates a second owner-only Telegram channel named **VaultWoven Backup Index** for recovery details such as paths, dates and checksums. Keep both channels private and intact. Older posts still use their original captions. Update all clients before using the new format. Multipart backups and other document types still use recovery captions.
+
+## Import Google and Apple Photos
+
+Open **Settings** and choose a source. For Google Photos, use **Choose or add a Google account** to sign in through Google. Export only Google Photos with Takeout, or download individual photos and videos. Repeat for each account. **Save account shortcuts** stores email addresses on this device for the current Telegram channel. Select a shortcut before choosing downloaded files to group them in a separate account folder. Verify the email in Google before exporting. Shortcuts do not grant photo access or verify which account a file came from. Removing one leaves backups intact.
+
+For Apple Photos, select originals or download an export from iCloud Photos. Choose files or ZIP archives, including sidecars where available. Each file can be up to 128 MiB. Review one batch at a time in **Transfers** on the web or **Backup** on Android. Check the Telegram destination and tap **Upload queue to Telegram**. Keep the app open until verification finishes. These imports are manual. Android automatic backup applies only to permitted device albums.
+
+## Android
+
+The [Android app](mobile/README.md) runs on Android 10 or newer with an updated Android System WebView. It packages its own interface and uses the same private Telegram channel as the web app. Sign in, open **Backup**, grant access, select albums, review the network and battery options, and choose **Enable automatic backup**. Video backup is optional. Leave another copy until you have tested a restore.
+
 ## Your first backup
 
 ![VaultWoven Telegram sign-in with phone and QR options](SS/Sign-in.png)
@@ -81,4 +95,4 @@ For Docker put the same public build variables in an untracked .env.docker and r
 
 ## Development checks
 
-Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build`. With the dev server running on port 3000, Chrome and Edge installed and test app values configured, run `npm run test:launch` and `npm run test:browser`. The tests simulate providers. Live provider approval, Safari and Android background gallery backup remain separate work. See [phase notes](docs/PHASES.md).
+Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build`. With the dev server running on port 3000, Chrome and Edge installed and test app values configured, run `npm run test:launch` and `npm run test:browser`. The tests simulate providers. Live provider approval, Safari and physical Android acceptance testing remain open. See [phase notes](docs/PHASES.md).
