@@ -1,21 +1,21 @@
 ﻿body {
-  background: var(--vw-ice);
-  color: var(--vw-navy);
+  background: var(--vw-mist);
+  color: var(--vw-indigo);
 }
 .workspace {
   --paper: #fff;
-  --muted: #3c6070;
-  --edge: #cde4ed;
-  background: var(--vw-ice);
-  color: var(--vw-navy);
+  --muted: #575078;
+  --edge: #e1dbef;
+  background: var(--vw-mist);
+  color: var(--vw-indigo);
   min-height: 100dvh;
 }
 .workspace.dark {
-  --paper: #102f40;
-  --muted: #bddbe7;
-  --edge: #305364;
-  background: #061b27;
-  color: var(--vw-ice);
+  --paper: #1c1937;
+  --muted: #cfc8ec;
+  --edge: #393356;
+  background: #100e23;
+  color: var(--vw-mist);
   color-scheme: dark;
 }
 .workspace > header {
@@ -46,8 +46,8 @@
   letter-spacing: -0.025em;
 }
 .workspace > nav {
-  background: var(--vw-navy);
-  color: var(--vw-ice);
+  background: var(--vw-indigo);
+  color: var(--vw-mist);
   gap: 5px;
   z-index: 12;
   position: fixed;
@@ -55,7 +55,7 @@
   box-sizing: border-box;
 }
 .workspace > nav a {
-  color: var(--vw-ice);
+  color: var(--vw-mist);
   display: flex;
   align-items: center;
   gap: 13px;
@@ -64,11 +64,11 @@
   font-weight: 550;
 }
 .workspace > nav a:hover {
-  background: #114355;
+  background: #383169;
 }
 .workspace > nav a[aria-current] {
-  color: var(--vw-navy);
-  background: var(--vw-cyan);
+  color: var(--vw-indigo);
+  background: var(--vw-lavender);
   font-weight: 700;
 }
 .workspace h1.recent-title {
@@ -86,11 +86,11 @@
   color: var(--muted);
 }
 .workspace .overview-metrics strong {
-  color: var(--vw-teal);
+  color: var(--vw-violet);
   font-variant-numeric: tabular-nums;
 }
 .workspace.dark .overview-metrics strong {
-  color: var(--vw-cyan);
+  color: var(--vw-lavender);
 }
 @media (max-width: 680px) {
   .workspace .overview-metrics {
@@ -127,8 +127,8 @@
 .workspace > main > section {
   margin-block: 20px;
   background:
-    radial-gradient(ellipse at 100% 15%, var(--vw-teal), transparent 65%),
-    var(--vw-navy);
+    radial-gradient(ellipse at 100% 15%, var(--vw-violet), transparent 65%),
+    var(--vw-indigo);
   padding: clamp(20px, 3vw, 36px);
 }
 .workspace > main > section b {
@@ -159,23 +159,23 @@
 .workspace select,
 .workspace select option {
   background-color: var(--paper);
-  color: var(--vw-navy);
+  color: var(--vw-indigo);
 }
 .workspace.dark select,
 .workspace.dark select option {
-  color: var(--vw-ice);
+  color: var(--vw-mist);
 }
 .workspace .gallerybar select,
 .workspace select option:checked {
-  background-color: var(--vw-cyan);
-  color: var(--vw-navy);
+  background-color: var(--vw-lavender);
+  color: var(--vw-indigo);
 }
 .workspace .gallerybar label:focus-within {
-  outline: 2px solid var(--vw-teal);
+  outline: 2px solid var(--vw-violet);
   outline-offset: 3px;
 }
 .workspace.dark .gallerybar label:focus-within {
-  outline-color: var(--vw-cyan);
+  outline-color: var(--vw-lavender);
 }
 .workspace .tools {
   row-gap: 10px;
@@ -206,7 +206,7 @@
   color: var(--muted);
   font-size: 16px;
   font-weight: 400;
-  border: 2px dashed #688fa0;
+  border: 2px dashed #877cad;
   border-radius: 14px;
 }
 .file-drop .drop > * {
@@ -215,16 +215,16 @@
 }
 .file-drop .drop span,
 .file-drop svg {
-  color: var(--vw-teal);
+  color: var(--vw-violet);
   font-weight: 700;
 }
 .dark .file-drop .drop span,
 .dark .file-drop svg {
-  color: var(--vw-cyan);
+  color: var(--vw-lavender);
 }
 .workspace .file-drop .drop:is(:hover, :focus-visible, [data-dragging="true"]) {
-  background: #67e8f915;
-  border-color: var(--vw-teal);
+  background: #a78bfa15;
+  border-color: var(--vw-violet);
 }
 .file-drop .drop[aria-disabled="true"] {
   cursor: not-allowed;
@@ -233,7 +233,7 @@
   width: 100%;
   margin: 12px 0 0;
   min-height: 46px;
-  background: var(--vw-teal);
+  background: var(--vw-violet);
   color: white;
 }
 .file-drop ul {
@@ -249,7 +249,7 @@
 }
 
 .workspace .tile {
-  box-shadow: 0 3px 9px #0b263508;
+  box-shadow: 0 3px 9px #1e1b4b08;
 }
 .workspace .tilebuttons {
   gap: 6px;
@@ -284,8 +284,8 @@ header:has(.offline) {
   left: 12px;
   top: -200px;
   padding: 12px;
-  background: var(--vw-ice);
-  color: var(--vw-navy);
+  background: var(--vw-mist);
+  color: var(--vw-indigo);
   z-index: 50;
 }
 .skip:focus {
@@ -305,7 +305,7 @@ header:has(.offline) {
   overflow-wrap: anywhere;
 }
 .drawer::backdrop {
-  background: #031724c0;
+  background: #0e0925c0;
 }
 .drawer > div {
   box-sizing: border-box;
@@ -336,25 +336,25 @@ span {
   opacity: 1;
 }
 small {
-  color: var(--vw-teal);
+  color: var(--vw-violet);
 }
 .dark small,
 section small {
-  color: var(--vw-cyan);
+  color: var(--vw-lavender);
 }
 .workspace .tileinfo small {
   color: var(--muted);
 }
 :focus-visible,
 label:has(input:focus-visible) {
-  outline: 3px solid var(--vw-teal);
+  outline: 3px solid var(--vw-violet);
   outline-offset: 3px;
   box-shadow: 0 0 0 3px white;
 }
 nav a:focus-visible,
 .dark :focus-visible {
-  outline-color: var(--vw-cyan);
-  box-shadow: 0 0 0 3px var(--vw-navy);
+  outline-color: var(--vw-lavender);
+  box-shadow: 0 0 0 3px var(--vw-indigo);
 }
 @media (min-width: 901px) {
   .workspace {
@@ -447,7 +447,7 @@ nav a:focus-visible,
   flex-wrap: wrap;
 }
 .workspace > main > section label {
-  color: var(--vw-navy);
+  color: var(--vw-indigo);
 }
 .workspace > nav a {
   flex-shrink: 0;
@@ -464,14 +464,6 @@ nav a:focus-visible,
   min-width: 0;
 }
 
-.vault-panel {
-  display: block;
-  width: 100%;
-  border: 0;
-  min-height: 200px;
-  color-scheme: normal;
-}
-
 .install-choice {
   box-sizing: border-box;
   width: min(420px, 92vw);
@@ -483,7 +475,7 @@ nav a:focus-visible,
   font: 16px/1.5 system-ui;
 }
 .install-choice::backdrop {
-  background: #031724b3;
+  background: #0e0925b3;
 }
 .install-choice h2 {
   margin: 0;
@@ -494,7 +486,7 @@ nav a:focus-visible,
   text-align: center;
   padding: 12px;
   border-radius: 10px;
-  background: var(--vw-teal);
+  background: var(--vw-violet);
   color: white;
   font-weight: 650;
   text-decoration: none;

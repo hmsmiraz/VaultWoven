@@ -1,66 +1,132 @@
 ﻿import { useEffect, useRef, useState } from "react";
+import SignIn from "./sign-in";
 import type { Provider } from "./storage";
 
 export default function Account({
   select,
   disabled,
+  landing = false,
+  pending = "",
+  onSetup,
+  connected,
 }: {
+  landing?: boolean;
+  pending?: string;
+  onSetup?: (name: string) => void;
+  connected?: Provider;
   select: (p?: Provider) => void;
   disabled: boolean;
 }) {
-  const [step, set] = useState("start"),
+  const [step, set] = useState(
+      connected ? "ready" : landing ? "checking" : "start",
+    ),
     [qr, image] = useState(""),
     [message, say] = useState(""),
     [busy, lock] = useState(false);
   const phone = useRef(""),
     codeHash = useRef(""),
     abort = useRef<AbortController | null>(null);
-  const resumed = useRef(false);
+  const resumed = useRef(!!connected || !!pending);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(connected?.accountName || "");
+  useEffect(() => {
+    if (!landing || location.hash) return;
+    void run("check");
+    const probe = abort.current;
+    const timeout = window.setTimeout(() => {
+      if (abort.current === probe) dismiss();
+    }, 10000);
+    return () => {
+      clearTimeout(timeout);
+      abort.current?.abort();
+    };
+  }, [landing]);
   useEffect(() => {
     sessionStorage.removeItem("vwId");
     sessionStorage.removeItem("vwHash");
-    if (
-      !resumed.current &&
-      sessionStorage.channelKey &&
-      localStorage.telegramPreferred
-    ) {
+    if (!landing && !resumed.current && localStorage.telegramPreferred) {
       resumed.current = true;
       void run("resume");
     }
   }, []);
   function dismiss() {
     abort.current?.abort();
+    if (landing) {
+      abort.current = null;
+      set("phone");
+      lock(false);
+      say("");
+    }
     image("");
     phone.current = "";
     codeHash.current = "";
     dialog.current?.close();
   }
+  async function finishLogin(signal: AbortSignal) {
+    const { connect, library } = await import("./telegram");
+    const current = await connect().getMe();
+    signal.throwIfAborted();
+    if (localStorage.telegramPreferred) {
+      try {
+        const existing = await library(false);
+        signal.throwIfAborted();
+        if (
+          sessionStorage.channelKey &&
+          existing.key !== sessionStorage.channelKey
+        )
+          throw Error("channel changed");
+        select(existing);
+        return;
+      } catch {
+        signal.throwIfAborted();
+      }
+    }
+    onSetup?.(current.displayName || current.username || "Telegram");
+  }
   async function run(action: string, value = "") {
+    abort.current?.abort();
     lock(true);
     say("");
     const controller = new AbortController();
     abort.current = controller;
     try {
       const { connect, library } = await import("./telegram");
+      controller.signal.throwIfAborted();
       const tg = connect();
-      if (action === "logout") {
+      if (landing && ["check", "qr", "phone"].includes(action)) {
+        try {
+          await finishLogin(controller.signal);
+          return;
+        } catch (e) {
+          if (!String(e).includes("AUTH_KEY_UNREGISTERED")) throw e;
+        }
+        controller.signal.throwIfAborted();
+        if (action === "check") {
+          set("phone");
+          return;
+        }
+      }
+      if (action === "logout" || action === "switch") {
         await tg.logOut();
-        localStorage.setItem("vw-vault-lock", crypto.randomUUID());
+
         select();
         sessionStorage.removeItem("vwId");
         sessionStorage.removeItem("vwHash");
         set("start");
         setName("");
         dismiss();
+        if (action === "switch") window.history.replaceState(null, "", "/");
         location.reload();
         return;
       }
       if (action === "resume") {
         await tg.getMe();
         const existing = await library(false);
-        if (existing.key !== sessionStorage.channelKey)
+        controller.signal.throwIfAborted();
+        if (
+          sessionStorage.channelKey &&
+          existing.key !== sessionStorage.channelKey
+        )
           throw Error("channel changed");
         setName(existing.accountName || "Telegram");
         select(existing);
@@ -71,6 +137,7 @@ export default function Account({
         const p = await navigator.locks.request("vaultwoven-library", () =>
           library(true),
         );
+        controller.signal.throwIfAborted();
         setName(p.accountName || "Telegram");
         select(p);
         dialog.current?.close();
@@ -107,6 +174,7 @@ export default function Account({
           phone: value,
           abortSignal: controller.signal,
         });
+        controller.signal.throwIfAborted();
         if ("phoneCodeHash" in result) {
           codeHash.current = result.phoneCodeHash;
           set("code");
@@ -121,13 +189,18 @@ export default function Account({
         });
       } else if (action === "password") await tg.checkPassword(value);
       controller.signal.throwIfAborted();
-      set("library");
+      if (landing) await finishLogin(controller.signal);
+      else set("library");
     } catch (e) {
       const detail = String(e);
       if (controller.signal.aborted) return;
+      if (action === "check") {
+        set("phone");
+        return;
+      }
       if (detail.includes("unavailable"))
         say("Telegram is unavailable on this site. Try again later.");
-      else if (action === "logout")
+      else if (action === "logout" || action === "switch")
         say(
           "Sign-out failed. Terminate this session in Telegram Settings → Devices.",
         );
@@ -153,11 +226,26 @@ export default function Account({
       else say("Connection failed. Check Telegram and try again.");
     } finally {
       controller.abort();
-      image("");
-      lock(false);
+      if (abort.current === controller) {
+        image("");
+        lock(false);
+        abort.current = null;
+      }
     }
   }
+  if (landing)
+    return (
+      <SignIn
+        step={step}
+        busy={busy}
+        message={message}
+        qr={qr}
+        reset={dismiss}
+        run={run}
+      />
+    );
   const ready = step === "ready";
+  const setup = !!pending && !ready;
   const fields: Record<string, string> = {
     phone: "Phone with country code",
     code: "Verification code",
@@ -173,16 +261,60 @@ export default function Account({
         <img src="/telegram.svg" alt="" />
         <div>
           <strong>Telegram</strong>
-          <p>{ready ? name : "Private backup destination"}</p>
+          <p>
+            {ready
+              ? name
+              : setup
+                ? "Signed in as " + pending
+                : "Private backup destination"}
+          </p>
+          {setup && (
+            <p>
+              Allow VaultWoven to find or create your private, owner-only
+              channel? Ordinary Telegram backups are not end-to-end encrypted.
+            </p>
+          )}
           <em data-ok={ready}>
-            {busy ? "Connecting…" : ready ? "Connected" : "Not connected"}
+            {busy
+              ? "Connecting…"
+              : ready
+                ? "Connected"
+                : setup
+                  ? "Setup required"
+                  : "Not connected"}
           </em>
         </div>
         <div className="actions">
-          {ready ? (
+          {ready || setup ? (
             <>
-              <button disabled={busy || disabled} onClick={() => run("resume")}>
-                Reconnect
+              {setup ? (
+                <button
+                  disabled={busy || disabled}
+                  onClick={() => run("library")}
+                >
+                  Find or create private channel
+                </button>
+              ) : (
+                <button
+                  disabled={busy || disabled}
+                  onClick={() => run("resume")}
+                >
+                  Reconnect
+                </button>
+              )}
+              <button
+                className="outline"
+                disabled={busy || disabled}
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Disconnect this Telegram account and sign in with another? Your backups will stay in the current account.",
+                    )
+                  )
+                    void run("switch");
+                }}
+              >
+                Change account
               </button>
               <button
                 className="outline"

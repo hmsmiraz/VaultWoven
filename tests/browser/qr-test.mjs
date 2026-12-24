@@ -34,29 +34,6 @@ for (const channel of ["chrome", "msedge"]) {
       }
       await route.fulfill({ response, body });
     });
-    await p.route("http://127.0.0.1:8100/files**", (route) => {
-      const headers = {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "X-Vault",
-      };
-      if (route.request().method() === "OPTIONS")
-        return route.fulfill({ headers, status: 204 });
-      assert.equal(route.request().method(), "GET");
-      if (route.request().url().endsWith("/files/local"))
-        return route.fulfill({ headers, body: "abc" });
-      return route.fulfill({
-        headers,
-        json: [
-          {
-            id: "local",
-            name: "local.png",
-            size: 3,
-            mime: "image/png",
-            sha: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-          },
-        ],
-      });
-    });
     await p.route("https://accounts.google.com/gsi/client", (route) =>
       route.fulfill({
         contentType: "application/javascript",
@@ -108,9 +85,7 @@ for (const channel of ["chrome", "msedge"]) {
       },
     );
     await p.context().addInitScript(() => {
-      const openTab = window.open.bind(window);
-      window.open = (url, ...args) =>
-        url.startsWith("/vault?") ? openTab(url, ...args) : null;
+      window.open = () => null;
       window.google = {
         accounts: {
           oauth2: {
@@ -156,9 +131,23 @@ for (const channel of ["chrome", "msedge"]) {
         expires: Date.now() / 1000 + 30,
       });
       window.fake = {
+        logOut: async () => sessionStorage.removeItem("signed"),
+        sendCode: async ({ phone }) => {
+          if (phone !== "+12025550123") throw Error("INVALID");
+          return { phoneCodeHash: "fixture" };
+        },
+        signIn: async ({ phoneCode }) => {
+          if (phoneCode !== "12345") throw Error("INVALID");
+          throw Error("SESSION_PASSWORD_NEEDED");
+        },
+        checkPassword: async (value) => {
+          if (value !== "test-only") throw Error("INVALID");
+          sessionStorage.signed = "yes";
+        },
+
         getMe: async () => {
           if (!sessionStorage.signed) throw Error("AUTH_KEY_UNREGISTERED");
-          return { id: 77 };
+          return { id: 77, displayName: "Test Account" };
         },
         iterDialogs: async function* () {
           yield { peer: channel };
@@ -179,6 +168,9 @@ for (const channel of ["chrome", "msedge"]) {
         },
         getMessages: async (id, ids) =>
           [ids].flat().map((n) => window.sent?.[n]),
+        downloadAsIterable: async function* (m) {
+          yield new Uint8Array(await window.payload[m.fileId].arrayBuffer());
+        },
         downloadAsBuffer: async (m) =>
           new Uint8Array(await window.payload[m.fileId].arrayBuffer()),
         deleteMessagesById: async (id, ids) => {
@@ -223,10 +215,7 @@ for (const channel of ["chrome", "msedge"]) {
             sender: { id },
             media: { fileId: "test", type: m.type },
           };
-          if (
-            message.id === 51 &&
-            !["icon.svg", "local.png"].includes(m.file.name)
-          )
+          if (message.id === 51 && m.file.name !== "icon.svg")
             message.id = 60 + Object.keys(window.sent || {}).length;
           window.payload ??= {};
           message.media.fileId = message.id;
@@ -238,6 +227,53 @@ for (const channel of ["chrome", "msedge"]) {
         },
       };
     });
+    await p.goto("http://localhost:3000/");
+    const loginButton = (name) => p.getByRole("button", { name, exact: true });
+    await loginButton("Send code").waitFor();
+    assert(await loginButton("Send code").isDisabled());
+    await loginButton("QR code").click();
+    await p.getByAltText("Telegram login QR").waitFor();
+    await loginButton("Phone number").click();
+    await p.getByLabel("Phone number", { exact: true }).fill("+1 202 555 0123");
+    await loginButton("Send code").click();
+    await p.getByLabel("Verification code").fill("12345");
+    await loginButton("Verify code").click();
+    await p.getByLabel("Two-step password").fill("test-only");
+    await loginButton("Sign in").click();
+    await loginButton("Find or create private channel").waitFor();
+    await p.waitForURL("**/#Settings");
+    await p.getByText("Signed in as Test Account").waitFor();
+    assert.equal(await loginButton("Send code").count(), 0);
+    await loginButton("Find or create private channel").click();
+    await p.waitForURL("**/#Overview");
+    await p.evaluate(() => {
+      sessionStorage.removeItem("channelKey");
+      history.replaceState(null, "", "/");
+    });
+    await p.reload();
+    await p.waitForURL("**/#Overview");
+    assert.equal(await loginButton("Send code").count(), 0);
+    await p.locator('nav a[href="#Settings"]').click();
+    await loginButton("Change account").waitFor();
+    p.once("dialog", (d) => d.accept());
+    await loginButton("Change account").click();
+    await loginButton("Send code").waitFor();
+    assert(
+      !(await p.evaluate(
+        () =>
+          sessionStorage.channelKey ||
+          localStorage.telegramPreferred ||
+          sessionStorage.signed,
+      )),
+    );
+    await p.evaluate(() => {
+      sessionStorage.clear();
+      localStorage.clear();
+    });
+    console.log(
+      channel,
+      "landing QR cancellation, phone, two-step login and channel consent passed",
+    );
     await p.goto("http://localhost:3000/#Sources");
     await p.getByRole("heading", { name: "Settings", exact: true }).waitFor();
     const click = (name) =>
@@ -276,7 +312,7 @@ for (const channel of ["chrome", "msedge"]) {
     await click("Connect Telegram");
     await click("Find or create private channel");
     await p.getByText("Connected", { exact: true }).first().waitFor();
-    for (const name of ["Shares", "Settings"]) {
+    for (const name of ["Photos", "Settings"]) {
       await p.getByRole("link", { name, exact: true }).first().click();
       await p
         .getByRole("heading", {
@@ -304,6 +340,76 @@ for (const channel of ["chrome", "msedge"]) {
     );
     assert.equal(await p.evaluate(() => window.thumb), "image/jpeg");
     assert.equal(await p.evaluate(() => window.extra), undefined);
+    await p.evaluate(() => {
+      const original = window.sent[52];
+      window.sent[81] = {
+        ...original,
+        id: 81,
+        date: new Date(),
+        text: "Family trip",
+        media: {
+          type: "photo",
+          fileSize: window.payload[52].size,
+          fileId: 52,
+          uniqueFileId: "photo1",
+        },
+      };
+      window.sent[82] = {
+        ...original,
+        id: 82,
+        date: new Date(),
+        text: "",
+        media: {
+          type: "video",
+          fileName: "direct.mp4",
+          mimeType: "video/mp4",
+          fileSize: window.payload[53].size,
+          fileId: 53,
+          uniqueFileId: "video1",
+        },
+      };
+    });
+    await click("Rescan storage");
+    await p.getByRole("button", { name: "View Photo-81.jpg" }).waitFor();
+    await p.getByText("direct.mp4", { exact: true }).first().waitFor();
+    await p.getByRole("link", { name: "Transfers", exact: true }).click();
+    await p.locator("#single-backup input[type=file]").setInputFiles({
+      name: "direct-copy.mp4",
+      mimeType: "video/mp4",
+      buffer: Buffer.from(
+        await p.evaluate(async () =>
+          Array.from(new Uint8Array(await window.payload[53].arrayBuffer())),
+        ),
+      ),
+    });
+    await click("Send to Telegram");
+    await p.getByText(/No duplicate uploaded/).waitFor();
+    assert.equal(
+      await p.evaluate(() =>
+        Object.values(window.sent).some((m) =>
+          m.text.includes("direct-copy.mp4"),
+        ),
+      ),
+      false,
+    );
+    await p.getByRole("link", { name: "Photos", exact: true }).click();
+    await p.getByRole("checkbox", { name: "Select Photo-81.jpg" }).check();
+    p.once("dialog", (d) => d.accept());
+    await click("Delete selected photos (1)");
+    await p.getByText(/Deleted 1 photo/).waitFor();
+    assert.deepEqual(await p.evaluate(() => window.deleted), [81]);
+    await p.evaluate(() => {
+      delete window.sent[82];
+    });
+    await click("Rescan storage");
+    await p
+      .getByText("direct.mp4", { exact: true })
+      .first()
+      .waitFor({ state: "detached" });
+    console.log(
+      channel,
+      "Direct Telegram photo, video, selective delete and rescan passed",
+    );
     await click("View pick.jpg");
     await click("Close");
     await p.evaluate(() => {
@@ -421,59 +527,13 @@ for (const channel of ["chrome", "msedge"]) {
     assert.equal(selected.length, 2);
     assert.equal(selected[0].captured, 1609459200000);
     assert.equal(selected[1].related, "Google Takeout/" + album + "sun.jpg");
-    await selectExport();
-    await p.getByText(/2 queued/).waitFor();
-    await p
-      .getByRole("navigation")
-      .getByRole("link", { name: "Transfers", exact: true })
-      .click();
-    await p.getByLabel("Import destination").selectOption("vault");
-    const popup = p.waitForEvent("popup");
-    await click("Open vault to encrypt");
-    const vault = await popup;
-    vault.setDefaultTimeout(12000);
-    await vault.getByText("Generate recovery key").click();
-    const key = await vault.locator("code").innerText();
-    await vault.getByText("I saved it").click();
-    await vault.fill("#key", key);
-    for (const selector of ["#pass", "#repeat"])
-      await vault.fill(selector, "lakeshore mist banana garden");
-    await vault.getByText("Create vault", { exact: true }).click();
-    await vault.getByText("Accept encrypted import").click();
-    await p.getByText(/2 uploaded/).waitFor();
-    await vault
-      .getByText("Google Takeout/" + album + "sun.jpg", { exact: true })
-      .waitFor();
-    assert(
-      await vault.evaluate(() =>
-        Object.values(window.sent).every(
-          (m) => !m.text.includes("sun.jpg") && m.media.type === "document",
-        ),
-      ),
-    );
-    vault.once("dialog", (d) => d.accept());
-    const download = vault.waitForEvent("download");
-    await vault
-      .locator("article")
-      .filter({
-        has: vault.getByText("Google Takeout/" + album + "sun.jpg", {
-          exact: true,
-        }),
-      })
-      .getByText("Download decrypted copy")
-      .click();
-    assert.equal(
-      fs.readFileSync(await (await download).path(), "utf8"),
-      "sunset",
-    );
-    await vault.close();
-    console.log(
-      channel,
-      "Takeout consent, album, date, sidecar and encrypted vault handoff passed",
-    );
+    console.log(channel, "Takeout consent, album, date and sidecar passed");
     await p.getByRole("link", { name: "Transfers", exact: true }).click();
     await p.reload();
-    await p.getByText("TELEGRAM CLOUD", { exact: false }).waitFor();
+    await p
+      .locator("main small")
+      .filter({ hasText: "TELEGRAM CLOUD" })
+      .waitFor();
     const choose = () =>
       p
         .locator("#single-backup input[type=file]")
@@ -491,70 +551,16 @@ for (const channel of ["chrome", "msedge"]) {
       .getByRole("navigation")
       .getByRole("link", { name: "Transfers", exact: true })
       .click();
-    await click("Switch to local storage");
-    await p.getByText("Copy local backups to Telegram").click();
-    await click("Copy to Telegram");
-    await p.getByText(/Telegram confirmed message #51/).waitFor();
-    await p
-      .getByRole("navigation")
-      .getByRole("link", { name: "Library", exact: true })
-      .click();
-    await p.locator("article").filter({ hasText: "local.png" }).waitFor();
-    await p
-      .getByRole("navigation")
-      .getByRole("link", { name: "Transfers", exact: true })
-      .click();
+
     await p.evaluate(() => (window.shared = true));
     await choose();
     await click("Send to Telegram");
     await p.getByText(/Transfer interrupted/).waitFor();
     console.log(
       channel,
-      "QR, private upload, reload, copy and shared-channel rejection passed",
+      "QR, private upload, reload and shared-channel rejection passed",
     );
-    await p.goto("http://localhost:3000/vault?storage=telegram");
-    await click("Generate recovery key");
-    const recovery = await p.locator("code").innerText();
-    await click("I saved it");
-    await p.fill("#key", recovery);
-    for (const selector of ["#pass", "#repeat"])
-      await p.fill(selector, "gentle breeze yellow meadow");
-    await click("Create vault");
-    await p.getByText("Encrypted backups").waitFor();
-    p.once("dialog", (d) => d.accept());
-    await p
-      .locator("input[type=file]")
-      .first()
-      .setInputFiles({
-        name: "personal.jpg",
-        mimeType: "image/jpeg",
-        buffer: Buffer.from("private contents"),
-      });
-    await p.getByText("personal.jpg", { exact: true }).waitFor();
-    await click("Verify backup");
-    await p.getByText(/All files verified/).waitFor();
-    assert(
-      await p.evaluate(async () => {
-        const messages = Object.values(window.sent);
-        if (messages.length !== 2) return false;
-        for (const m of messages) {
-          const file = window.payload[m.id];
-          if (
-            !file.name.endsWith(".bin") ||
-            m.media.type !== "document" ||
-            /personal.jpg|private contents|image\/jpeg/.test(
-              m.text + (await file.text()),
-            )
-          )
-            return false;
-        }
-        return true;
-      }),
-    );
-    console.log(
-      channel,
-      "simulated Telegram vault captions, documents, index edit and readback passed",
-    );
+    assert.deepEqual(keyErrors, []);
   } finally {
     await browser.close();
   }

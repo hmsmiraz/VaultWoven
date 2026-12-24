@@ -10,7 +10,6 @@ import {
   type Source,
   limit,
 } from "./imports";
-import { openVault } from "./vault-bridge";
 
 type Progress = {
   batch: Batch;
@@ -43,8 +42,7 @@ export default function Photos({
     [link, show] = useState(""),
     [error, fail] = useState(false);
   const [active, setActive] = useState(""),
-    [paused, pause] = useState(false),
-    [encrypted, encrypt] = useState(false);
+    [paused, pause] = useState(false);
   const [google, setGoogle] = useState("Consent needed"),
     [apple, setApple] = useState("Ready");
   const [results, report] = useState<string[]>([]);
@@ -72,7 +70,7 @@ export default function Photos({
     pause(false);
     fail(false);
     say("");
-    encrypt(false);
+
     report([]);
   }
   useEffect(() => {
@@ -104,7 +102,7 @@ export default function Photos({
     const status = statusFor(
       source === "upload" ? queue!.batch.source : source,
     );
-    let bridge: ReturnType<typeof openVault> | undefined;
+
     try {
       if (source !== "upload") {
         log.current = [];
@@ -137,19 +135,13 @@ export default function Photos({
       }
       if (!target || !queue || !batch)
         throw new Notice("Connect Telegram first.");
-      const destination = target.key + (encrypted ? "/vault" : "/library");
+      const destination = target.key + "/library";
       if (queue.destination && queue.destination !== destination)
         throw new Notice(
           "Reconnect the original destination or clear the queue.",
         );
       queue.destination = destination;
-      if (encrypted) {
-        say(
-          "Unlock the vault in the new tab and select Accept encrypted import. Keep both tabs open.",
-        );
-        bridge = openVault(target.key, signal);
-        await bridge.ready;
-      }
+
       status("Backing up");
       while (queue.index < batch.jobs.length) {
         signal.throwIfAborted();
@@ -168,15 +160,13 @@ export default function Photos({
           result(job.path + " · empty or over 128 MiB");
         } else {
           const prefix = batch.source + "/";
-          const duplicate = bridge
-            ? await bridge.send(file, prefix + job.path, job.captured)
-            : await importFile(
-                file,
-                prefix + job.path,
-                batch.source,
-                job.captured,
-                job.related ? prefix + job.related : undefined,
-              );
+          const duplicate = await importFile(
+            file,
+            prefix + job.path,
+            batch.source,
+            job.captured,
+            job.related ? prefix + job.related : undefined,
+          );
           if (duplicate) queue.duplicates++;
           result(job.path + (duplicate ? " · duplicate" : " · verified"));
         }
@@ -184,7 +174,7 @@ export default function Photos({
         setQueue({ ...queue });
       }
       setQueue(undefined);
-      encrypt(false);
+
       status("Imported");
       say(
         queue.index -
@@ -216,7 +206,6 @@ export default function Photos({
         setGoogle("Disconnected");
       }
     } finally {
-      bridge?.close();
       show("");
       stop.current = null;
       setActive("");
@@ -395,22 +384,8 @@ export default function Photos({
                 {target
                   ? "Private Telegram channel · VaultWoven • Private photos · " +
                     (target.accountName || "Telegram")
-                  : "Connect Telegram or switch to your Telegram library to upload."}
+                  : "Connect Telegram to upload."}
               </p>
-              <label className="consent">
-                Destination{" "}
-                <select
-                  aria-label="Import destination"
-                  value={encrypted ? "vault" : "ordinary"}
-                  disabled={busy || !!queue.destination}
-                  onChange={(e) => encrypt(e.target.value === "vault")}
-                >
-                  <option value="ordinary">
-                    Ordinary Library · unencrypted
-                  </option>
-                  <option value="vault">Secure vault · encrypted</option>
-                </select>
-              </label>
               {!busy && (
                 <>
                   <button disabled={!target} onClick={() => run("upload")}>
@@ -418,9 +393,7 @@ export default function Photos({
                       ? "Resume import"
                       : error
                         ? "Retry import"
-                        : encrypted
-                          ? "Open vault to encrypt"
-                          : "Upload queue to Telegram"}
+                        : "Upload queue to Telegram"}
                   </button>
                   {error && queue.index < batch.jobs.length && (
                     <button

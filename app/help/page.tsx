@@ -45,44 +45,22 @@
         Telegram account before starting.
       </p>
       <p>
-        Open Transfers and choose Ordinary Library for gallery access or Secure
-        vault for encryption. In the vault tab, unlock and choose Accept
-        encrypted import. Keep both tabs open. Inspect the report for duplicates
-        and skipped files. For exports above 128 MiB per file, use the regular
-        Transfers page or vault file picker.
+        Start the import in Transfers. Keep this tab open until verification
+        finishes. For files over 128 MiB use regular file transfer.
       </p>
-      <h2>Secure vault</h2>
+      <h2>Refresh and recovery</h2>
       <p>
-        Check the storage destination first. Open Secure vault and save the
-        recovery key offline. Enter it again and create a unique passphrase. Add
-        files from inside the unlocked vault. Ordinary Library uploads stay
-        unencrypted.
+        In Library or Photos choose Rescan storage after posting photos or
+        videos directly to your private channel. VaultWoven checks file sizes on
+        the first download of direct posts and remembers a checksum for
+        comparison on this device. Telegram may compress native photos.
       </p>
       <p>
-        On a new device, reconnect the same Telegram account. Use recovery key
-        to set a new passphrase. A local vault requires access to the same local
-        database. Losing both secrets makes recovery impossible. Keep the
-        encrypted index and all parts.
+        Move to trash hides items in VaultWoven. Restore them in Trash. In
+        Settings use Check all backups to review stored files. Always keep
+        another independent copy.
       </p>
-      <p>
-        Use Verify backup before restoring. Keep originals whenever a check
-        fails. Shared ZIPs require their own password, sent separately. Lock now
-        ends the session. Five idle minutes also lock the vault and interrupt
-        transfers.
-      </p>
-      <h2>Sharing and health</h2>
-      <p>
-        In Shares, select ordinary files and choose Prepare files. Share through
-        your device, download a copy, or create an encrypted link. Send any
-        password separately. Keep your original browser profile to revoke links.
-        Localhost links work only on this computer.
-      </p>
-      <p>
-        In Settings choose Check all backups. When prompted for a repair, select
-        the exact original. VaultWoven checks the checksum before sending
-        replacement parts. Run Verify backup inside Secure vault separately.
-      </p>
-      <a href="/">Library</a>
+      <a href="/">VaultWoven</a> | <a href="/privacy">Privacy</a>
     </main>
   );
 }

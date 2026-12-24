@@ -1,18 +1,12 @@
 ﻿"use client";
 import { useEffect, useState } from "react";
-import { relay } from "../sharing";
 export default function Status() {
   const [health, set] = useState("Checking services…");
   async function check() {
     try {
       const app = await fetch("/api/health", { cache: "no-store" });
       if (!app.ok) throw Error();
-      const { relay: configured } = await app.json();
-      const state =
-        configured === "disabled"
-          ? "disabled"
-          : (await (await relay("available")).json()).state;
-      set("App online · Sharing relay " + state);
+      set("App online");
     } catch {
       set("Could not reach the service. Check your connection and retry.");
     }
@@ -28,9 +22,7 @@ export default function Status() {
       <button onClick={check}>Check again</button>
       <p>
         This check uses no files or connected accounts. Check Telegram and
-        Google access in Settings. The sharing relay accepts up to 4 MiB per
-        encrypted copy and 64 MiB across active payloads. If full or
-        unavailable, download directly or use your device’s share sheet.
+        Google access in Settings.
       </p>
       <h2>Browser support</h2>
       <ul>
@@ -52,8 +44,7 @@ export default function Status() {
       </p>
       <p>
         Private beta invites, when enabled, expire in this browser after eight
-        hours. Ask your operator for a valid code. Public share recipients can
-        open their links without an invite.
+        hours. Ask your operator for a valid code.
       </p>
       <a href="/help">Help</a> · <a href="/privacy">Privacy and deletion</a>
     </main>

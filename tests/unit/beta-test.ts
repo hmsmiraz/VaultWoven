@@ -13,17 +13,7 @@ async function check() {
     init?: ConstructorParameters<typeof NextRequest>[1],
   ) => proxy(new NextRequest(origin + path, init));
   assert.equal((await request("/")).status, 403);
-  assert.equal((await request("/vault")).status, 403);
-  assert.equal(
-    (
-      await request("/api/relay", {
-        method: "POST",
-        headers: { "x-vw-action": "create" },
-      })
-    ).status,
-    403,
-  );
-  assert.equal((await request("/share")).status, 200);
+  assert.equal((await request("/privacy")).status, 200);
   const invite = (invite: string) =>
     request("/invite", {
       method: "POST",
@@ -45,6 +35,6 @@ async function check() {
     (await request("/", { headers: { cookie: cookie.split(";")[0] } })).status,
     403,
   );
-  console.log("Beta gate, invite revocation and public share isolation passed");
+  console.log("Beta gate, invite revocation and public privacy page passed");
 }
 check();

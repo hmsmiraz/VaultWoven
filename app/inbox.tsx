@@ -42,9 +42,9 @@ export default function Inbox({
           onClick={() => {
             if (
               confirm(
-                "Back up these files to the ordinary " +
+                "Back up these files to the " +
                   destination +
-                  " library without vault encryption?",
+                  " library without end-to-end encryption?",
               )
             ) {
               void add(files);

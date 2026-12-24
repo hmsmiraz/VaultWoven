@@ -81,7 +81,7 @@ export default function FileDrop({
       </button>
       <p>
         {destination
-          ? "Ordinary backup to " + destination + " without vault encryption."
+          ? "Back up to " + destination + " without end-to-end encryption."
           : "Connect Telegram to select files."}
       </p>
       {files.length > 0 && (

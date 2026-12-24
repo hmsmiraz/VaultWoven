@@ -1,4 +1,5 @@
-﻿import { chromium } from "playwright-core";
+import { fixture } from "./telegram-fixture.mjs";
+import { chromium } from "playwright-core";
 import { createHash, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 const base = process.env.TEST_URL || "http://localhost:3000";
@@ -19,7 +20,7 @@ try {
   const id = randomUUID(),
     file = Buffer.from("hello"),
     name = "স্মৃতি ২০২৬.txt";
-  let writes = 0;
+
   const row = {
     id,
     name,
@@ -27,21 +28,8 @@ try {
     mime: "text/plain",
     sha: createHash("sha256").update(file).digest("hex"),
   };
-  await page.route("http://127.0.0.1:8100/**", (r) => {
-    if (r.request().method() === "PUT") writes++;
-    return r.fulfill({
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "X-Vault,Content-Type",
-      },
-      body:
-        r.request().method() === "OPTIONS"
-          ? ""
-          : r.request().url().endsWith(id)
-            ? file
-            : JSON.stringify([row]),
-    });
-  });
+  const rows = new Map([[id, row]]);
+  await fixture(page, rows, new Map([[id, file]]));
   await page.addInitScript(() => {
     Object.defineProperty(window, "showDirectoryPicker", {
       value: undefined,
@@ -83,7 +71,7 @@ try {
       request.onsuccess = () => resolve(request.result);
     });
     const tx = db.transaction(["files", "queue"], "readwrite");
-    const key = "local/" + row.id;
+    const key = "tg:-123/" + row.id;
     const original = new File(["hello"], row.name, {
       type: row.mime,
       lastModified: 1000000000000,
@@ -115,7 +103,7 @@ try {
     .getByText(/Complete/)
     .first()
     .waitFor();
-  assert.equal(writes, 0);
+  assert.equal(rows.size, 1);
   await page.getByRole("link", { name: "Library", exact: true }).click();
   await page.getByRole("button", { name: "Details", exact: true }).click();
   await page.getByRole("dialog").waitFor();
@@ -146,28 +134,6 @@ try {
     await page.getByRole("button", { name: "Install local copy" }).click();
   }
   assert(await page.evaluate(() => window.installClicked));
-  await page.evaluate(() => (window.workspaceLoaded = true));
-  await page.locator('nav a[href="#Secure-vault"]').click();
-  const vault = page.frameLocator("iframe.vault-panel");
-  await vault.getByRole("button", { name: "Generate recovery key" }).click();
-  await vault.locator("main code").waitFor();
-  await vault.getByRole("button", { name: "Lock now" }).click();
-  await vault.getByRole("button", { name: "Generate recovery key" }).waitFor();
-  assert(await page.evaluate(() => window.workspaceLoaded));
-  assert.equal(await vault.locator("main code").count(), 0);
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.waitForFunction(() => {
-    const rect = document
-      .querySelector("nav [aria-current]")
-      .getBoundingClientRect();
-    return rect.left >= 0 && rect.right <= innerWidth;
-  });
-  assert.equal(
-    await vault
-      .locator("body")
-      .evaluate((body) => body.scrollWidth <= body.clientWidth),
-    true,
-  );
 
   for (const [width, height] of [
     [360, 800],
@@ -179,7 +145,7 @@ try {
       "Photos",
       "Transfers",
       "Settings",
-      "Shares",
+
       "Trash",
       "Overview",
     ]) {
@@ -236,18 +202,12 @@ try {
   await page.getByRole("button", { name: "Continue to Transfers" }).click();
   await page.getByRole("button", { name: "Upload", exact: true }).waitFor();
   assert.match(await page.locator(".file-drop li").innerText(), /staged.txt/);
-  assert.equal(writes, 0);
+  assert.equal(rows.size, 1);
   await page.getByRole("button", { name: "Clear selection" }).click();
   await page.locator('nav a[href="#Library"]').click();
   await page.getByRole("button", { name: /Dark/ }).click();
   await scan("dark Library");
-  for (const path of [
-    "/vault?storage=local",
-    "/share",
-    "/help",
-    "/privacy",
-    "/status",
-  ]) {
+  for (const path of ["/help", "/privacy", "/status"]) {
     await page.goto(base + path);
     await page.waitForTimeout(350);
     await scan(path);
@@ -268,7 +228,7 @@ try {
     ),
   );
   await page.context().setOffline(true);
-  await page.goto(base + "/vault");
+  await page.goto(base + "/#Overview");
   await page.getByText("VaultWoven is offline").waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(failures, []);

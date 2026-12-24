@@ -118,6 +118,9 @@ export async function snapshot(p: Provider, force = false) {
       const changes: Item[] = [];
       for (const i of e.entries as Item[]) {
         if (purged.has(i.id)) continue;
+        // A direct channel post may be removed or replaced outside VaultWoven.
+        if (i.native && i.id?.startsWith("telegram-") && !objects.has(i.id))
+          continue;
         if (
           !i.id ||
           !i.path ||
@@ -145,6 +148,7 @@ export async function snapshot(p: Provider, force = false) {
           throw Error("conflict");
         changes.push({
           ...i,
+          native: parts[0].native,
           parts,
           objectId: parts[0].id,
           remote: parts[0].remote,
@@ -176,6 +180,28 @@ export async function snapshot(p: Provider, force = false) {
   };
 }
 export async function* bytes(p: Provider, row: Item) {
+  // Direct channel posts have no upload checksum. Pin the first complete read on this device.
+  if (row.native && p.stream) {
+    const key = p.key + "/native/" + row.native;
+    const expected = await get<string>("cache", key);
+    const digest = sha256.create();
+    let length = 0;
+    for await (const chunk of p.stream(row)) {
+      length += chunk.length;
+      digest.update(chunk);
+      yield Uint8Array.from(chunk);
+    }
+    const actual = bytesToHex(digest.digest());
+    if (length !== row.size || (expected && expected !== actual))
+      throw Error("Checksum mismatch: " + row.name);
+    await put("cache", key, actual);
+    if (expected)
+      await put("meta", p.key + "/checks/" + row.sha, {
+        sha: row.sha,
+        time: Date.now(),
+      });
+    return;
+  }
   const digest = sha256.create();
   let length = 0;
   for (const part of row.parts || [row]) {
@@ -336,6 +362,21 @@ export async function processTask(
       const existing =
         index.items.find((i) => i.id === j.id) ||
         latest(index.items).find((i) => pathOf(i) === j.path && i.sha === sha);
+      if (!existing) {
+        for (const media of index.items) {
+          if (!media.native || media.trashed || media.size !== file.size)
+            continue;
+          const key = p.key + "/native/" + media.native;
+          const prior = await get<string>("cache", key);
+          if (prior && prior !== sha) continue;
+          for await (const _chunk of bytes(p, media)) check();
+          if ((await get<string>("cache", key)) === sha) {
+            j.reused = true;
+            j.remote = media.remote;
+            return;
+          }
+        }
+      }
       const match = index.items.find(
         (i) => i.sha === sha && i.size === file.size,
       );

@@ -68,8 +68,8 @@ export function Install() {
           Open the live app
         </a>
         <p>
-          Choose Install there to use VaultWoven without running localhost. Your
-          local files stay on this computer.
+          Choose Install there to use VaultWoven without running localhost. Sign
+          in there with the same Telegram account.
         </p>
         <button onClick={() => void install()}>Install local copy</button>{" "}
         <button onClick={() => dialog.current?.close()}>Cancel</button>

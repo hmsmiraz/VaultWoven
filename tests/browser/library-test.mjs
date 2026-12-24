@@ -1,4 +1,5 @@
-﻿import { chromium } from "playwright-core";
+import { fixture } from "./telegram-fixture.mjs";
+import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { ZipReader, Uint8ArrayReader, TextWriter } from "@zip.js/zip.js";
@@ -22,36 +23,7 @@ try {
   const p = await b.newPage();
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => console.error(e.message));
-  const api = async (route) => {
-    const req = route.request(),
-      u = new URL(req.url()),
-      id = u.pathname.split("/")[2];
-    const headers = {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "X-Vault,Content-Type",
-      "Access-Control-Allow-Methods": "GET,PUT",
-    };
-    if (req.method() === "OPTIONS")
-      return route.fulfill({ headers, status: 204 });
-    if (req.method() === "PUT") {
-      const content = req.postDataBuffer(),
-        name = u.searchParams.get("name");
-      const row = {
-        id,
-        sha: sha(content),
-        size: content.length,
-        mime: req.headers()["content-type"],
-        name,
-      };
-      data.set(id, content);
-      rows.set(id, row);
-      return route.fulfill({ headers, json: { sha: row.sha } });
-    }
-    if (!id)
-      return route.fulfill({ headers, json: [...rows.values()].reverse() });
-    return route.fulfill({ headers, body: data.get(id) });
-  };
-  await p.route("http://127.0.0.1:8100/files**", api);
+  await fixture(p, rows, data);
   await p.addInitScript(() => {
     window.showSaveFilePicker = undefined;
   });
@@ -112,7 +84,7 @@ try {
   try {
     const fresh = await edge.newPage();
     fresh.setDefaultTimeout(15000);
-    await fresh.route("http://127.0.0.1:8100/files**", api);
+    await fixture(fresh, rows, data);
     await fresh.addInitScript(() => {
       window.showDirectoryPicker = async () => navigator.storage.getDirectory();
     });

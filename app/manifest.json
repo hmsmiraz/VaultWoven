@@ -3,8 +3,8 @@
   "short_name": "VaultWoven",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#0B2635",
-  "background_color": "#F0F9FF",
+  "theme_color": "#1E1B4B",
+  "background_color": "#F5F3FF",
   "icons": [
     {
       "src": "/icon.svg",

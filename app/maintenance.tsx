@@ -2,7 +2,13 @@
 import { forget, pathOf } from "./engine";
 import type { Provider, Item } from "./storage";
 import { type Audit, type Finding, trail, scanHealth, repair } from "./health";
-import { saveFile } from "./sharing";
+function saveFile(file: File) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
 import { fmt } from "./queue";
 export default function Maintenance({
   p,
@@ -106,8 +112,8 @@ export default function Maintenance({
     <div className="maintenance">
       <h2>Backup health</h2>
       <p>
-        {p.accountName || "Local database"} · {items.length} ordinary files and
-        versions · {fmt(size)} logical ·{" "}
+        {p.accountName || "Telegram"} · {items.length} files and versions ·{" "}
+        {fmt(size)} logical ·{" "}
         {fmt([...unique.values()].reduce((a, b) => a + b, 0))} referenced
         storage
       </p>
@@ -119,8 +125,7 @@ export default function Maintenance({
       )}
       <p>
         {last ? "Last check " + new Date(last.at).toLocaleString() : ""} Scans
-        read all ordinary backups and may use significant data.{" "}
-        <a href="#Secure-vault">Verify encrypted files inside Secure vault</a>.
+        read all backups and may use significant data.{" "}
       </p>
       <button disabled={busy} onClick={() => check()}>
         Check all backups
@@ -131,26 +136,30 @@ export default function Maintenance({
           <span>
             {pathOf(row)} · {reason}
           </span>
-          <label>
-            Repair from original
-            <input
-              disabled={busy}
-              type="file"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (
-                  file &&
-                  confirm(
-                    "Verify this original and upload matching replacement parts for " +
-                      pathOf(row) +
-                      "?",
+          {row.native ? (
+            <p>Repost this media in Telegram, then rescan the library.</p>
+          ) : (
+            <label>
+              Repair from original
+              <input
+                disabled={busy}
+                type="file"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (
+                    file &&
+                    confirm(
+                      "Verify this original and upload matching replacement parts for " +
+                        pathOf(row) +
+                        "?",
+                    )
                   )
-                )
-                  void check(file, row);
-              }}
-            />
-          </label>
+                    void check(file, row);
+                }}
+              />
+            </label>
+          )}
         </article>
       ))}
       <details>
@@ -246,17 +255,16 @@ export default function Maintenance({
       </button>
       <h2>Privacy and diagnostics</h2>
       <p>
-        Secure vault locks after five idle minutes. Open the locked vault to
-        change its passphrase or use your recovery key. Review active links in{" "}
-        <a href="#Shares">Manage links</a> before clearing browser data.
+        Disconnect Telegram before leaving a shared device. Clearing site data
+        removes this browser queue and history.
       </p>
       <p>
-        The ordinary manifest includes paths and checksums. Diagnostics contain
-        only counts and review times.
+        The manifest includes paths and checksums. Diagnostics contain only
+        counts and review times.
       </p>
       <button
         onClick={() => {
-          if (confirm("Export unencrypted ordinary file metadata?"))
+          if (confirm("Export unencrypted file metadata?"))
             saveFile(
               new File([JSON.stringify(items)], "VaultWoven-manifest.json"),
             );

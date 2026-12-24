@@ -112,7 +112,7 @@ export default function Browse({
   preview,
 }: Props) {
   const [query, search] = useState(""),
-    [filter, type] = useState(page === "Photos" ? "Images" : "All"),
+    [filter, type] = useState("All"),
     [order, sort] = useState("Newest"),
     [folder, enter] = useState(""),
     [date, when] = useState("");

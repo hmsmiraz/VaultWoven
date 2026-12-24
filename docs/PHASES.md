@@ -1,5 +1,15 @@
 # VaultWoven acceptance notes
 
+## Phase 7.5 - Telegram-only web application
+
+The current web client uses Telegram for all backup content and channel history for recovery. The local file API, database services, encrypted vault and link relay have been retired. Browser storage holds the Telegram session, pending transfers, checksums, cached manifests and device preferences. The web app reads direct channel photos and videos on rescan. Android gallery permissions and background transfers belong to a future release.
+
+For live acceptance, upload a disposable file, post a photo and video from Telegram, rescan, then sign in from a clean profile and restore the file. Check selective photo deletion with disposable media. Provider confirmation and Safari remain open. See the [current guide](../README.md) for deployment and upgrade instructions.
+
+## Historical milestones
+
+The following notes describe earlier releases. Superseded services and commands are recorded only for historical context.
+
 ## Phase 0
 
 The owner supplied independent Telegram app credentials and reported successful private channel creation, single-message upload, download, checksum verification, deletion and persistence after refresh. These observations cover the single-file flow. The current multi-part and metadata flows still need a live Telegram round trip. This project uses an owner-only channel, as requested, instead of the earlier forum design. There is no bot relay.

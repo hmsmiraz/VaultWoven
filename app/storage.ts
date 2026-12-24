@@ -5,6 +5,7 @@ export type Item = {
   size: number;
   sha: string;
   mime: string;
+  native?: string;
   remote?: number;
   repairFor?: string;
   physicalId?: string;
@@ -20,7 +21,7 @@ export type Item = {
   verified?: number;
   objectId?: string;
   parts?: Item[];
-  kind?: "part" | "commit" | "purge" | "sealed" | "vault-index";
+  kind?: "part" | "commit" | "purge";
   source?: number;
   path?: string;
   v?: number;
@@ -30,70 +31,11 @@ export interface Provider {
   accountName?: string;
 
   deletePhotos?(items: Item[], previewOnly?: boolean): Promise<void>;
-  list(vault?: boolean): Promise<Item[]>;
-  replaceIndex?(old: Item, file: File, next: Item): Promise<void>;
+  list(): Promise<Item[]>;
   save(file: File, item: Item): Promise<void>;
+  stream?(item: Item): AsyncIterable<Uint8Array>;
   read(item: Item): Promise<Blob>;
 }
-async function api(path = "", body?: File) {
-  const r = await fetch(
-    (process.env.NEXT_PUBLIC_COMPOSE === "1"
-      ? "/local-files"
-      : "http://127.0.0.1:8100/files") + path,
-    {
-      headers: { "X-Vault": "local" },
-      method: body ? "PUT" : "GET",
-      body,
-    },
-  );
-  if (!r.ok) throw Error("Local request failed (" + r.status + ")");
-  return r;
-}
-export const local: Provider = {
-  key: "local",
-  async list(vault = false) {
-    const rows: Item[] = await (await api()).json();
-    return rows
-      .map((row) => {
-        if (row.name?.startsWith("VW2:"))
-          try {
-            const meta = JSON.parse(row.name.slice(4));
-            if (meta.id === row.id && meta.sha === row.sha)
-              return { ...meta, size: row.size };
-          } catch {}
-        return row;
-      })
-      .filter((row) => isVault(row) === vault);
-  },
-  async replaceIndex(old, file, next) {
-    if (
-      old.kind !== "vault-index" ||
-      next.kind !== old.kind ||
-      old.id !== next.id
-    )
-      throw Error("Invalid index");
-    const response = await api(
-      "/" +
-        old.id +
-        "?prior=" +
-        old.sha +
-        "&name=" +
-        encodeURIComponent("VW2:" + JSON.stringify(next)),
-      file,
-    );
-    if ((await response.json()).sha !== next.sha) throw Error("Write failed");
-  },
-  async save(file, i) {
-    const r = await api(
-      "/" + i.id + "?name=" + encodeURIComponent("VW2:" + JSON.stringify(i)),
-      file,
-    );
-    if ((await r.json()).sha !== i.sha) throw Error("Checksum mismatch");
-  },
-  async read(i) {
-    return (await api("/" + (i.physicalId || i.id))).blob();
-  },
-};
 export async function record(key: string, item: Item, state: string) {
   const db = await openDB("vaultwoven", 1, {
     upgrade(db) {
@@ -111,8 +53,4 @@ export async function hash(blob: Blob) {
   return Array.from(new Uint8Array(digest), (v) =>
     v.toString(16).padStart(2, "0"),
   ).join("");
-}
-
-export function isVault(i: Item) {
-  return i.kind === "sealed" || i.kind === "vault-index";
 }

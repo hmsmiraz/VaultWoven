@@ -1,5 +1,5 @@
 ﻿import { TelegramClient, InputMedia } from "@mtcute/web";
-import { isVault, type Provider, type Item } from "./storage";
+import { type Provider, type Item } from "./storage";
 
 let client: TelegramClient | undefined;
 export function connect() {
@@ -77,14 +77,69 @@ export async function library(create: boolean): Promise<Provider> {
       ? new File([jpeg], "thumb.jpg", { type: "image/jpeg" })
       : undefined;
   }
+  function nativeItem(m: import("@mtcute/web").Message): Item | undefined {
+    const media = m.media;
+    if (
+      !media ||
+      (media.type !== "photo" &&
+        media.type !== "video" &&
+        media.type !== "document") ||
+      m.text.startsWith("VW1 ") ||
+      m.text.startsWith("VaultWoven · Photo #") ||
+      (m.sender.id !== id && m.sender.id !== user.id) ||
+      !media.fileSize
+    )
+      return;
+    const mime =
+      media.type === "photo" ? "image/jpeg" : media.mimeType.toLowerCase();
+    if (!/^(image|video)\//.test(mime)) return;
+    const native = media.uniqueFileId;
+    const name =
+      media.type === "photo"
+        ? "Photo-" + m.id + ".jpg"
+        : (
+            media.fileName || "Media-" + m.id + "." + mime.split("/")[1]
+          ).replace(/[\\/\p{Cc}]/gu, "_");
+    return {
+      id: "telegram-" + m.id + "-" + native,
+      name,
+      path: "Telegram/" + m.id + "/" + name,
+      size: media.fileSize,
+      mime,
+      native,
+      source: id,
+      remote: m.id,
+      created: m.date.getTime(),
+      origin: "Telegram",
+      sha: "tg:" + native,
+    };
+  }
+  async function nativeMedia(i: Item) {
+    await validate();
+    const [m] = await tg.getMessages(id, i.remote!);
+    if (
+      !m ||
+      m.chat.id !== id ||
+      nativeItem(m)?.id !== i.id ||
+      !m.media ||
+      !("fileId" in m.media)
+    )
+      throw Error("Telegram media changed");
+    return m.media;
+  }
   return {
     key: "tg:" + id,
     accountName: user.displayName || user.username || "Telegram",
-    async list(vault = false) {
+    async list() {
       await validate();
       const files: Item[] = [];
       const previews = new Map<string, number>();
       for await (const m of tg.iterHistory(id)) {
+        const direct = nativeItem(m);
+        if (direct) {
+          files.push(direct);
+          continue;
+        }
         if (
           m.media?.type === "photo" &&
           m.text.startsWith("VaultWoven · Photo #") &&
@@ -101,6 +156,7 @@ export async function library(create: boolean): Promise<Provider> {
           const i = JSON.parse(m.text.slice(4));
           if (
             i.v === 1 &&
+            (!i.kind || ["part", "commit", "purge"].includes(i.kind)) &&
             i.source === source &&
             typeof i.name === "string" &&
             typeof i.mime === "string" &&
@@ -110,13 +166,14 @@ export async function library(create: boolean): Promise<Provider> {
           )
             files.push({
               ...i,
+              native: undefined,
               created: i.created ?? m.date?.getTime(),
               remote: m.id,
             });
         } catch {}
       }
       for (const i of files) i.preview = previews.get(previewText(i));
-      return files.filter((i) => isVault(i) === vault);
+      return files;
     },
     async save(file, i) {
       await check();
@@ -148,48 +205,6 @@ export async function library(create: boolean): Promise<Provider> {
       );
       i.remote = message.id;
     },
-    async replaceIndex(old, file, next) {
-      if (
-        !old.remote ||
-        old.kind !== "vault-index" ||
-        next.kind !== old.kind ||
-        old.id !== next.id
-      )
-        throw Error("Invalid vault index");
-      await validate();
-      const [message] = await tg.getMessages(id, old.remote);
-      if (
-        !message?.media ||
-        message.chat.id !== id ||
-        !message.text.startsWith("VW1 ") ||
-        (message.sender.id !== id && message.sender.id !== user.id)
-      )
-        throw Error("Index unavailable");
-      const stored = JSON.parse(message.text.slice(4));
-      if (
-        stored.id !== old.id ||
-        stored.kind !== old.kind ||
-        stored.source !== id ||
-        stored.sha !== old.sha
-      )
-        throw Error("Stale index");
-      next.source = id;
-      const caption = "VW1 " + JSON.stringify(next);
-      await tg.editMessage({
-        chatId: id,
-        message: old.remote,
-        media: InputMedia.document(file, {
-          fileName: file.name,
-          caption: {
-            text: caption,
-            entities: [
-              { _: "messageEntitySpoiler", offset: 0, length: caption.length },
-            ],
-          },
-        }),
-      });
-      next.remote = old.remote;
-    },
     async deletePhotos(items, previewOnly = false) {
       const ids = items.map((i) => i.remote!);
       if (
@@ -204,6 +219,14 @@ export async function library(create: boolean): Promise<Provider> {
       for (const i of items) {
         const m = messages.find((m) => m?.id === i.remote);
         if (
+          i.native &&
+          m &&
+          m.chat.id === id &&
+          nativeItem(m)?.id === i.id &&
+          i.mime.startsWith("image/")
+        )
+          continue;
+        if (
           !m?.media ||
           m.chat.id !== id ||
           !m.text.startsWith("VW1 ") ||
@@ -212,7 +235,7 @@ export async function library(create: boolean): Promise<Provider> {
           throw Error("untrusted message");
         const original = JSON.parse(m.text.slice(4));
         if (
-          isVault(original) ||
+          original.kind ||
           original.v !== 1 ||
           original.source !== id ||
           original.id !== i.id ||
@@ -250,6 +273,9 @@ export async function library(create: boolean): Promise<Provider> {
       )
         throw Error("missing preview");
       await tg.deleteMessagesById(id, targets);
+    },
+    async *stream(i) {
+      yield* tg.downloadAsIterable(await nativeMedia(i));
     },
     async read(i) {
       await check();
