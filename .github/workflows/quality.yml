@@ -40,6 +40,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm audit --audit-level=high
+      - run: npm --prefix mobile audit --audit-level=high
       - run: npm run build
 
   browsers:

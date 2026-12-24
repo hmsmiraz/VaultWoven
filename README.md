@@ -1,78 +1,164 @@
-# VaultWoven
+<div align="center">
+  <img src="public/icon.svg" width="80" alt="">
+  <h1>VaultWoven</h1>
+  <p>Back up photos, videos and files to your own private Telegram channels.</p>
+  <p>
+    <a href="https://vaultwoven.vercel.app/"><strong>Open web app</strong></a> ·
+    <a href="https://drive.google.com/file/d/1FEJ50mE4rvfjiJagAZqVWfdCm5TsIdF-/view?usp=sharing"><strong>Download Android APK</strong></a> ·
+    <a href="#install-on-iphone-or-ipad-with-safari"><strong>Install on iPhone or iPad</strong></a>
+  </p>
+</div>
 
-Back up files, photos and videos directly from your browser to a private channel in your own Telegram account. VaultWoven rebuilds the library from channel history. No separate account, application database or file relay is required.
+Bring phone albums, Google Photos exports, iCloud originals and documents together in one searchable library. Back up from your phone, then open [VaultWoven on the web](https://vaultwoven.vercel.app/) with the same Telegram account to browse, check and recover files on a bigger screen.
 
-[Open VaultWoven](https://vaultwoven.vercel.app/) &middot; [Help](https://vaultwoven.vercel.app/help) &middot; [Privacy](https://vaultwoven.vercel.app/privacy) &middot; [Service status](https://vaultwoven.vercel.app/status)
+[Use cases](#when-to-use-vaultwoven) · [Install](#install) · [First backup](#your-first-backup) · [Automatic backup](#automatic-photo-backup) · [Photo imports](#import-google-and-apple-photos) · [Web guide](#web-workspace) · [Recover files](#recover-and-manage-files) · [Developer setup](#run-locally)
 
-> **Start with a small test file.** Private Telegram cloud channels are not end-to-end encrypted. Keep your originals until you have verified a download. Keep the tab open during uploads, imports and checks.
+## When to use VaultWoven
 
-![Overview with four summary cards and an empty three-day gallery](SS/Recent-photos.png)
+| What you need | How VaultWoven helps |
+| --- | --- |
+| **Your Google storage is full** | Export older albums with [Google Takeout](https://takeout.google.com/), import the ZIP and test a download. Copying files leaves your Google storage usage unchanged. If you need space, manage the originals separately in Google Photos after verifying your copies. |
+| **Your photos are spread across accounts** | Import each Google account into its own folder, then add Apple Photos exports and camera albums. Search across them in **Library** without switching accounts. |
+| **You want a clearer view of your backups** | Open **Overview** on the web for file counts, storage totals and recent photos. Use **Transfers** to find interrupted uploads and **Settings → Backup health** to check saved files. |
+| **You’re switching phones** | Sign in with the same Telegram account on the new device. Browse **Photos** or **Files** and download the originals you need. Choose albums again to start backing up the new phone. |
+| **You need a whole album on your computer** | Filter the web **Library** by folder or date, then choose **Export filtered ZIP** or **Restore to folder**. |
 
-## Telegram thumbnails
+> **Before you start**
+>
+> Private Telegram cloud channels are **not end-to-end encrypted**. Try one small, non-sensitive file first. Download it, check that it opens and keep an independent copy of anything important.
 
-New single-file photo and video backups have no caption. Telegram displays the original file with its filename, size and a thumbnail where supported. VaultWoven creates a second owner-only Telegram channel named **VaultWoven Backup Index** for recovery details such as paths, dates and checksums. Keep both channels private and intact. Older posts still use their original captions. Update all clients before using the new format. Multipart backups and other document types still use recovery captions.
+![VaultWoven web dashboard with file and photo counts, logical size, stored content and recent uploads](SS/Recent-photos.png)
 
-## Import Google and Apple Photos
+## Install
 
-Open **Settings** and choose a source. For Google Photos, use **Choose or add a Google account** to sign in through Google. Export only Google Photos with Takeout, or download individual photos and videos. Repeat for each account. **Save account shortcuts** stores email addresses on this device for the current Telegram channel. Select a shortcut before choosing downloaded files to group them in a separate account folder. Verify the email in Google before exporting. Shortcuts do not grant photo access or verify which account a file came from. Removing one leaves backups intact.
+| Platform | Get VaultWoven | How backup works |
+| --- | --- | --- |
+| Web | [Open VaultWoven](https://vaultwoven.vercel.app/) and choose **Install** in a supported browser | Select files or folders and keep the tab open during transfers. |
+| Android 10+ | [Download the signed APK from Google Drive](https://drive.google.com/file/d/1FEJ50mE4rvfjiJagAZqVWfdCm5TsIdF-/view?usp=sharing) | Choose device albums for automatic backup. Android schedules background checks. |
+| iPhone and iPad | [Add to Home Screen](#install-on-iphone-or-ipad-with-safari) | Use the web app for manual uploads and recovery without a Mac or App Store download. |
+| Native iOS and iPadOS 16.4+ | [Build with Xcode](mobile/ios/README.md) | Choose permitted albums and keep the app open for uploads. Background refresh can remind you about new items. |
 
-For Apple Photos, select originals or download an export from iCloud Photos. Choose files or ZIP archives, including sidecars where available. Each file can be up to 128 MiB. Review one batch at a time in **Transfers** on the web or **Backup** on Android or iOS. Check the Telegram destination and tap **Upload queue to Telegram**. Keep the app open until verification finishes. These imports are manual. Mobile automatic backup applies only to permitted device albums.
+### Install the Android APK
 
-## iPhone and iPad
+1. Open [VaultWoven 1.0.1 on Google Drive](https://drive.google.com/file/d/1FEJ50mE4rvfjiJagAZqVWfdCm5TsIdF-/view?usp=sharing) and select **Download**. The file is a signed APK, about 10.2 MiB.
+2. Open `VaultWoven-1.0.1.apk` from **Downloads**. If Android requests permission to install from this source, grant it only to a trusted browser or file manager and revoke it afterward.
+3. Tap **Install**, open **VaultWoven** and sign in with Telegram. Choose **Backup** when you’re ready to grant photo access.
 
-The [iOS project and setup guide](mobile/ios/README.md) cover Photos permissions, album backup, Telegram originals and export to Files. Keep the app open for uploads. Background refresh can remind you of new items. A signed device build requires Xcode and an Apple signing team.
+**Updating from a debug build?** Android may reject the release APK because it uses a different signing key. Before uninstalling, confirm you can sign back in and recover your backups. Uninstalling clears your local session, preferences and unfinished transfers.
 
-## Android
+<details>
+<summary>Verify the Android 1.0.1 download</summary>
 
-The [Android app](mobile/README.md) runs on Android 10 or newer with an updated Android System WebView. It packages its own interface and uses the same private Telegram channel as the web app. Sign in, open **Backup**, grant access, select albums, review the network and battery options, and choose **Enable automatic backup**. Video backup is optional. Leave another copy until you have tested a restore.
+Google Drive may be unable to scan APK files. To check that your copy matches the release, run this command in PowerShell from your download folder and compare the SHA-256 value.
+
+```powershell
+Get-FileHash .\VaultWoven-1.0.1.apk -Algorithm SHA256
+```
+
+```text
+20B0571F5BB0B33654B2B2A39A22A6EA51C9B1FA86D21D15B9EF6EFD348F0C8F
+```
+
+You can also [build a debug APK from source](mobile/README.md#build-a-debug-apk).
+
+</details>
+
+### Install on iPhone or iPad with Safari
+
+1. Open [vaultwoven.vercel.app](https://vaultwoven.vercel.app/) in **Safari**.
+2. Tap **Share**. Depending on your Safari layout, open the page menu first.
+3. Choose **Add to Home Screen**. If it’s missing, scroll to **Edit Actions** and add it.
+4. Turn on **Open as Web App** if shown, then tap **Add**.
+5. Open **VaultWoven** from the Home Screen and sign in with Telegram.
+
+Use **Transfers** to select files, or **Settings → Apple Photos** to import photos and videos. Keep the web app open during uploads. The Home Screen version can only access items you select. For automatic album scans, use the [native iOS setup guide](mobile/ios/README.md).
+
+[Apple’s Safari instructions](https://support.apple.com/guide/iphone/iphea86e5236/ios)
 
 ## Your first backup
 
-![VaultWoven Telegram sign-in with phone and QR options](SS/Sign-in.png)
+![Telegram sign-in with phone number and QR code options](SS/Sign-in.png)
 
-1. Open the home page and choose **Phone number** or **QR code**. You can also use **Settings &rarr; Connect Telegram** in the workspace. Enter your number with its country code or scan from Telegram's device settings. Complete two-step authentication if prompted.
-2. In Settings, approve **Find or create private channel**. Returning users with a verified connection go straight to Overview. Use **Settings &rarr; Telegram &rarr; Change account** to sign in with another account. VaultWoven looks for your existing private channel before creating one. Leave the channel private and keep its backup messages intact.
-3. Open **Transfers**. Check the destination, then drop files into **Attach files** or choose **Browse files**. Review the filenames and sizes, then choose **Upload**. **Add folder** handles folders separately.
-4. Wait for the queue to finish. If interrupted, reopen **Transfers** and review the pending jobs before retrying.
-5. Open **Library**, find the file and choose **Download**. Check that the recovered file opens.
+1. **Sign in.** Enter your phone number with the country code, or choose **QR code** and scan it from Telegram's device settings. Complete two-step verification if prompted.
+2. **Confirm the destination.** Choose **Find or create private channel**. VaultWoven looks for your existing owner-only channel. To switch accounts later, open **Settings → Telegram → Change account**.
+3. **Send one test file.** On the web, open **Transfers**, select **Browse files** or drop a file into **Attach files**, then choose **Upload**. Use **Add folder** for a directory. In the native apps, use **Backup** for albums or **Settings** for a manual import.
+4. **Verify recovery.** Wait for the transfer to finish. Open **Library** on the web or **Files** on mobile, download the original and compare it with your source.
 
-You can also start in **Settings &rarr; Attach files**. Select files and choose **Continue to Transfers**. Selection stays in the current tab until you upload, clear it or leave the session. Changing the backup destination clears the selection.
+## Automatic photo backup
 
-![Large drag-and-drop area in Settings with Browse files and Continue to Transfers](SS/Settings-drop.png)
+<table>
+  <tr>
+    <th>Choose albums and upload conditions</th>
+    <th>Manage accounts and imports</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="SS/Mobile-backup.png" width="310" alt="Android Backup with Camera selected and Wi-Fi only enabled"></td>
+    <td align="center"><img src="SS/Mobile-settings.png" width="310" alt="Mobile Settings showing Telegram, Google Photos and Apple Photos"></td>
+  </tr>
+</table>
 
-## Menu guide
+*Android interface shown with a test account and sample album.*
+
+1. Open **Backup → Choose photos and videos**. Grant full access or select specific items. Limited access excludes future photos outside your selection.
+2. Select **Camera**, another available album or **All accessible albums**. Choose **Include videos** if needed.
+3. Review **Wi-Fi only**, **Only while charging** and **Pause on low battery**. Choose **Enable automatic backup**.
+4. Use **Check now** to request a scan. Use **Pause** to stop future work. Re-enable backup to resume. Review progress in **Backup** and check uploaded items in **Photos**.
+
+Android may delay work while the phone is idle or offline. On iOS, reopen VaultWoven to continue transfers. Cloud-only originals may need to download first. The iOS scanner currently copies the still image from a Live Photo.
+
+## Import Google and Apple Photos
+
+Open **Settings**, choose one source and review the import in **Transfers** on the web or **Backup** on mobile. Check the destination, then select **Upload queue to Telegram**. Keep VaultWoven open until verification finishes. Review the report for duplicates and skipped files.
+
+| Source | What to select |
+| --- | --- |
+| Google Photos | Select **Choose or add a Google account**. Download selected files or export Google Photos with [Google Takeout](https://takeout.google.com/). Import the ZIP, or an extracted folder on the web. Keep JSON sidecar files for available dates and metadata. |
+| Apple Photos | Choose **Import from Apple Photos**. Select photos, videos or an export ZIP. On the web you can also choose an exported folder. For original quality, export unmodified originals from [iCloud Photos](https://www.icloud.com/photos/) with sidecars when available. |
+
+**Multiple Google accounts.** Use **Save account shortcuts** to save an email on this device for the current Telegram channel. Select a shortcut before importing to group the files in a separate account folder. Confirm the active Google account before exporting. Shortcuts do not grant access to a library. Removing one leaves uploaded files intact.
+
+Exports support up to **128 MiB per file**. Direct Google Photos Picker access appears only on approved, configured web deployments and is limited to 128 MiB per selection. Use regular web transfers for larger files. Imports copy selected media without deleting the source. They do not continuously sync Google Photos or iCloud.
+
+## Web workspace
+
+Use the web app to see the whole library at once. **Logical size** counts the files in your library, while **Stored content** counts shared content once. If two files reuse the same stored data, these totals can differ.
 
 | Menu | What you can do |
 | --- | --- |
-| **Overview** | Check file count, photo count, logical size and stored content. See photos uploaded during the last 72 hours, newest first. |
-| **Library** | Group by date or folder, search paths and tags, inspect versions, download, export a ZIP or restore to a folder. Date grouping uses capture time when available, followed by modification time and upload time. |
-| **Photos** | Browse images and videos in a continuous grid. Use the filters for videos, favorites or recently viewed items. Open a preview or select photos for deletion. |
-| **Transfers** | Upload individual files, batches and folders. Review imports, pause, resume, retry, adjust parallel jobs and view transfer history. |
-| **Trash** | Review deleted items, restore selected files and manage retention. Expired entries require confirmation before permanent deletion. |
-| **Settings** | Manage Telegram, Google Photos and Apple Photos, stage files, check backup health, manage reminders and export diagnostics. |
+| **Overview** | Check file and photo counts, logical size, stored content and photos uploaded in the last 72 hours. |
+| **Library** | Group by folder or date, search paths and tags, compare versions, download originals and restore folders. |
+| **Photos** | Browse thumbnails, preview photos and videos, filter favorites and select items. |
+| **Transfers** | Upload batches and folders, review imports, pause or retry jobs and inspect transfer history. |
+| **Trash** | Restore items moved to trash and review retention before permanent removal. |
+| **Settings** | Change accounts, import photos, stage files, check backup health and manage reminders. |
 
-On desktop, use the fixed sidebar. On smaller screens, scroll the bottom menu horizontally. Use the theme button to switch between light and dark. For a hosted installation, open [the live app](https://vaultwoven.vercel.app/) and choose **Install** there. On localhost, **Install local copy** requires the local server to keep running. Offline mode provides guidance. Transfers require connectivity.
+You can also stage files under **Settings → Attach files**. Choose **Continue to Transfers** to review them before uploading. Switching destinations clears that selection.
 
-### Import photos and videos
+![Settings drop area with Browse files and Continue to Transfers](SS/Settings-drop.png)
 
-- **Google Photos** &mdash; In Settings, select a [Google Takeout](https://takeout.google.com/) ZIP or folder. Include JSON sidecars for available metadata. Direct Google Photos selection appears only on approved, configured deployments.
-- **Apple Photos** &mdash; In Settings, select photos and videos, a ZIP export or an exported folder. For best quality, export unmodified originals with sidecars. VaultWoven does not need your Apple ID.
-- **Review** &mdash; Follow the link to Transfers, review the selected files and destination, then start the import. Keep this tab open. Review skipped items and duplicates in the report.
+## Recover and manage files
 
-Export imports support up to 128 MiB per file. Direct Google Picker selections are limited to 128 MiB in total. Use regular file transfers for larger originals. Imports copy selected media and leave source files in place. There is no continuous Google Photos or iCloud sync.
-
-### Recovery, deletion and maintenance
-
-- **Delete carefully** &mdash; Use **Move to trash** for recoverable removal. **Delete selected photos** permanently removes eligible originals and linked previews from Telegram after confirmation. It leaves your device and source accounts unchanged.
-- **Weekly checks** &mdash; Open **Settings &rarr; Backup health &rarr; Check all backups**. The scan reads backups and can consume data. For repair, choose the exact original. The in-app reminder appears only in Settings. Device notifications are optional.
+- **On another device**, sign in with the same Telegram account. Use **Rescan storage** on the web if recent items are missing. To recover several files, filter **Library** and choose **Export filtered ZIP** or **Restore to folder**.
+- **On mobile**, tap the download icon to save to Android Downloads or choose a location in iOS Files. Tap **Select** in Photos or Files to choose individual items. **Select all** includes every matching item, including results beyond the visible page. Use **Clear all** or **Cancel** to exit without deleting.
+- **For recoverable removal**, use **Move to trash** on the web. **Delete** on mobile and **Delete selected photos** on the web permanently remove eligible Telegram backups after confirmation. Device originals stay in place.
+- **To check integrity**, open **Settings → Backup health → Check all backups** on the web. This reads backup data and can use substantial bandwidth. Repair requires the exact original file.
 
 ## How Telegram storage works
 
-- **VaultWoven uploads** preserve original bytes as Telegram documents with thumbnails where supported. Files over 8 MiB and some files with long metadata use multiple messages. Keep the parts and index messages together. The Telegram Media tab may omit documents.
-- **Direct Telegram posts** appear under Photos and in Library under Telegram. Post an image or video in the same channel and select **Rescan storage**. Returning to the tab after 15 seconds also triggers a refresh. Telegram may compress photos sent as media. The first complete read establishes a checksum on this device. Later reads compare against it.
-- **Recovery** starts with the same Telegram account and channel. A new browser rebuilds the list, folders and backup revisions from Telegram. Device-only tags, favorites, file permissions, queued files, verification history and settings do not follow you. Clearing site data removes this local state. The browser uses IndexedDB for session and working data.
-- **Privacy**. Hosting providers can receive normal web request data. No VaultWoven server stores Telegram sessions, file indexes or uploaded originals. Keep another independent copy. Losing the channel or account can mean losing the backups.
-- **Upgrading**. This release removes local storage mode, encrypted backup tools and public sharing links. Export older local or encrypted content using the previous version before retiring it. Existing messages and local database volumes are not migrated or deleted. Retire any previous sharing service and its stored data separately.
+Keep both channels private and intact.
+
+| Channel | Contents |
+| --- | --- |
+| **VaultWoven • Private photos** | Original files, parts of larger backups and older recovery captions. New single-file photo and video backups have no caption. Telegram may show a filename, size and thumbnail under Files. |
+| **VaultWoven Backup Index** | Recovery details for caption-free media, including paths, dates and checksums. Deleting this channel can prevent library reconstruction. |
+
+Files over 8 MiB or with long metadata may use multiple messages. Images and videos posted directly to Telegram can also appear in VaultWoven. Telegram may compress media posted as photos.
+
+VaultWoven keeps sessions, preferences, transfer checkpoints and other working data on the device. A new device rebuilds the library from Telegram. Local favorites, tags, file permissions and unfinished jobs do not follow you. Hosting providers may receive ordinary web request data.
+
+**Upgrading from older versions.** Export legacy local or encrypted content with the previous version first. The Telegram-only app does not migrate old databases, encrypted backups or public shares. Retire any older sharing service separately.
+
+[Help](https://vaultwoven.vercel.app/help) · [Privacy](https://vaultwoven.vercel.app/privacy) · [Service status](https://vaultwoven.vercel.app/status)
 
 ## Run locally
 
@@ -100,3 +186,7 @@ For Docker put the same public build variables in an untracked .env.docker and r
 ## Development checks
 
 Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build`. With the dev server running on port 3000, Chrome and Edge installed and test app values configured, run `npm run test:launch` and `npm run test:browser`. The tests simulate providers. Live provider approval, Safari and physical Android acceptance testing remain open. See [phase notes](docs/PHASES.md).
+
+## License
+
+VaultWoven is open source under the [MIT License](LICENSE). Keep the copyright and license notice when redistributing the code. Third-party libraries and provider trademarks remain subject to their own terms.

@@ -27,8 +27,8 @@ jobs:
           java-version: '21'
       - name: Check Android SDK on the hosted runner
         run: |
-          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" || ! -x "$ANDROID_HOME/build-tools/37.0.0/aapt2" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
           fi
       - run: npm ci && npm ci --prefix mobile
       - run: npm run typecheck && npx tsc -p mobile/tsconfig.json && npm test && npm --prefix mobile test

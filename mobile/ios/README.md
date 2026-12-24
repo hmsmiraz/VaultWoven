@@ -20,6 +20,12 @@ open mobile/ios/App/App.xcodeproj
 
 The GitHub Actions iOS workflow builds for a simulator using test registration values and captures the launch screen. It cannot sign into a live Telegram account. The local test:ios script simulates the native bridge in Chromium. It does not compile Swift or run a simulator.
 
+## Install without an App Store release
+
+For your own iPhone, add your Apple Account in Xcode Settings under Accounts. Connect the phone to the Mac, trust it, enable Developer Mode under Settings > Privacy & Security and restart if asked. In the App target enable automatic signing, choose your Personal Team and use a unique bundle identifier. Select your phone as the destination and press Run. Free [Personal Team provisioning](https://developer.apple.com/help/account/basics/about-your-developer-account/) expires after seven days. Run the project again to reinstall with fresh provisioning.
+
+For a group of testers, use [TestFlight](https://developer.apple.com/testflight/) with a paid Apple Developer Program membership. Upload the signed archive to App Store Connect and invite testers. External testing may require beta review. No public App Store listing is required.
+
 ## Test on a device
 
 1. Sign in with Telegram. Keep both VaultWoven channels owner-only. Check that a returning session opens Photos.

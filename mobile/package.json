@@ -1,22 +1,23 @@
 {
   "name": "mobile",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node test.mjs",
-    "build:ios": "node build.mjs && cap sync ios",
+    "build:ios": "node build.mjs && node sync-ios.mjs",
     "test:ios": "node test.mjs ios",
     "build": "node build.mjs && cap sync android"
   },
   "dependencies": {
-    "@capacitor/android": "^8.7.2",
-    "@capacitor/cli": "^8.7.2",
-    "@capacitor/core": "^8.7.2",
-    "@capacitor/ios": "^8.7.2",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "esbuild": "^0.28.2"
   },
   "devDependencies": {
     "@types/react-dom": "^19.3.0"
-  }
+  },
+  "license": "MIT"
 }

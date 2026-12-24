@@ -33,7 +33,7 @@ For Apple Photos, select originals or download an export from iCloud Photos. Cho
 
 ## Build a debug APK
 
-Use Node.js 24 or 26, JDK 21, Android platform 36 and Build Tools 36. Set JAVA_HOME and ANDROID_HOME. From the repo root put TELEGRAM_API_ID and TELEGRAM_API_HASH in the untracked .env.local or supply these as environment variables. The app registration values are extractable from the APK. Never supply a personal Telegram session, password or Google client secret.
+Use Node.js 24 or 26, JDK 21, Android platform 37.0 and Build Tools 37.0.0. Set JAVA_HOME and ANDROID_HOME. From the repo root put TELEGRAM_API_ID and TELEGRAM_API_HASH in the untracked .env.local or supply these as environment variables. The app registration values are extractable from the APK. Never supply a personal Telegram session, password or Google client secret.
 
 ```powershell
 npm ci
