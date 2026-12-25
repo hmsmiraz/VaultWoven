@@ -370,20 +370,6 @@
 .phone .box .albums label input[type="checkbox"]:focus-visible {
   outline: none;
 }
-.phone.phone header .backButton {
-  color: inherit;
-  background: none;
-}
-.phone.phone header:has(.backButton) {
-  gap: 2px;
-  padding-inline: 6px;
-}
-@media (max-width: 370px) {
-  .phone.phone header:has(.backButton) button:not(.homeLogo) {
-    width: 40px;
-    flex: 0 0 40px;
-  }
-}
 .phone .summary {
   display: flex;
   align-items: center;
@@ -579,4 +565,10 @@
   background: transparent;
   color: inherit;
   border: 1px solid currentColor;
+}
+
+.phone .box .albumStep {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }

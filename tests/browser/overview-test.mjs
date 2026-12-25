@@ -78,6 +78,15 @@ try {
   const loader = page.locator(".vwLoading");
   await loader.waitFor();
   assert(
+    await loader.evaluate((el) => {
+      const box = el.querySelector("img").getBoundingClientRect();
+      return (
+        Math.abs(box.left + box.width / 2 - innerWidth / 2) < 2 &&
+        Math.abs(box.top + box.height / 2 - innerHeight / 2) < 2
+      );
+    }),
+  );
+  assert(
     await loader.evaluate((el) =>
       getComputedStyle(el).backdropFilter.includes("blur"),
     ),

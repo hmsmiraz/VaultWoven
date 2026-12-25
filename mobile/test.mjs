@@ -107,6 +107,24 @@ try {
   await page.locator(".overview").waitFor();
   assert.equal(await systemBack(), true);
   await button("Open menu").click();
+  await page
+    .locator("#mainMenu")
+    .evaluate(async (el) =>
+      Promise.all(el.getAnimations().map((a) => a.finished)),
+    );
+  assert(
+    await button("Close menu").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return (
+        style.outlineStyle === "none" &&
+        style.borderTopWidth === "0px" &&
+        Math.abs(
+          el.parentElement.getBoundingClientRect().right -
+            el.getBoundingClientRect().right,
+        ) < 2
+      );
+    }),
+  );
   assert.equal(await systemBack(), false);
   await page.locator("#mainMenu").waitFor({ state: "hidden" });
   await visit("Settings");
@@ -118,7 +136,8 @@ try {
   assert.equal(await systemBack(), false);
   await button("Gallery permissions").waitFor();
   assert.equal(await main.evaluate((el) => el.scrollTop), scroll);
-  await button("Back").click();
+  assert.equal(await button("Back").count(), 0);
+  assert.equal(await systemBack(), false);
   await page.locator(".overview").waitFor();
   assert.equal(await systemBack(), true);
   await visit("Backup");
@@ -128,6 +147,7 @@ try {
     name: /All accessible albums/,
   });
   await allAlbums.check();
+  await page.getByRole("switch", { name: "Wi-Fi only" }).waitFor();
   await allAlbums.focus();
   assert(
     await allAlbums.evaluate((input) => {
@@ -361,7 +381,8 @@ try {
     .locator('.galleryTools [aria-label="Filters"][aria-expanded="false"]')
     .waitFor();
   await button("Select").click();
-  await button("Back").click();
+  assert.equal(await button("Back").count(), 0);
+  assert.equal(await systemBack(), false);
   await button("Select").waitFor();
   await button("List view").click();
   await page.locator(".gallery.rows").waitFor();

@@ -114,8 +114,14 @@ html:has(.workspace) {
   font-size: 19px;
   font-weight: 750;
 }
-.menuTitle button {
+.mainMenu .menuTitle button {
   margin-left: auto;
+  flex: 0 0 44px;
+  box-shadow: none;
+  outline: none;
+}
+.mainMenu .menuTitle button:focus-visible {
+  background: #a78bfa30;
 }
 .mainMenu nav {
   display: grid;
@@ -676,6 +682,7 @@ html:has(.workspace) {
   }
 }
 
+.maintenance select.vwSelect,
 select.vwSelect {
   appearance: none;
   min-height: 42px;
@@ -705,4 +712,50 @@ select.vwSelect option {
 select.vwSelect:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+}
+
+.viewer .previewSteps {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.viewer .previewSteps button {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  min-width: 42px;
+  padding: 6px;
+}
+.viewer > div:first-child strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.viewer > div:not(:first-child) {
+  display: block;
+}
+.viewer > div:not(:first-child) :is(img, video) {
+  margin-top: 0;
+}
+.viewer > div:first-child {
+  margin-bottom: 12px;
+}
+@media (max-width: 640px) {
+  .viewer > div:first-child strong {
+    flex-basis: 100%;
+  }
+  .viewer > div:first-child {
+    gap: 6px;
+  }
+  .viewer .previewSteps {
+    margin-right: auto;
+    gap: 5px;
+  }
+  .viewer > div:first-child button {
+    padding: 6px 9px;
+    font-size: 13px;
+  }
 }

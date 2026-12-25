@@ -139,7 +139,7 @@
   color: var(--vw-indigo);
   background: #c4b5fd;
 }
-.signin [role="status"],
+.signin [role="status"]:not(.vwLoading),
 .signin [role="alert"] {
   font-size: 14px;
   display: flex;

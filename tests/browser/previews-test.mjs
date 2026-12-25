@@ -79,6 +79,47 @@ try {
   });
   await button("View thumb.png").click();
   await page.waitForFunction(() => window.calls.thumb === 1);
+  const dialog = page.locator("dialog.viewer[open]");
+  const names = await page
+    .locator(".picture img")
+    .evaluateAll((imgs) => imgs.map((img) => img.alt));
+  const start = names.indexOf("thumb.png");
+  const direction = start === 0 ? 1 : -1;
+  const check = async (i) => {
+    await dialog.getByText(names[i], { exact: true }).waitFor();
+    await page.waitForFunction(
+      () => document.querySelector("dialog.viewer[open] img")?.naturalWidth > 0,
+    );
+  };
+  await dialog
+    .getByRole("button", {
+      name: direction === 1 ? "Next" : "Previous",
+      exact: true,
+    })
+    .click();
+  await check(start + direction);
+  await page.keyboard.press(direction === 1 ? "ArrowLeft" : "ArrowRight");
+  await check(start);
+  await dialog.evaluate((el, dir) => {
+    const touch = (type, x) => {
+      const pt = new Touch({
+        identifier: 1,
+        target: el,
+        clientX: x,
+        clientY: 110,
+      });
+      el.dispatchEvent(
+        new TouchEvent(type, {
+          touches: type === "touchstart" ? [pt] : [],
+          changedTouches: [pt],
+          bubbles: true,
+        }),
+      );
+    };
+    touch("touchstart", 150);
+    touch("touchend", 150 - 100 * dir);
+  }, direction);
+  await check(start + direction);
   await button("Close").click();
   console.log(
     "Preview retry, damaged thumbnail fallback, cache reuse and on-demand original passed",

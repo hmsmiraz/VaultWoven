@@ -172,11 +172,17 @@ export default function Maintenance({
           </p>
         ))}
       </details>
-      <h2>Preferences</h2>
-      <p>Language · English. Use the header to switch themes.</p>
+      <h2 tabIndex={-1} id="backup-options">
+        Backup preferences
+      </h2>
+      <p>
+        Choose how many files to upload at once and set a speed limit. Changes
+        are saved automatically.
+      </p>
       <label>
         Parallel jobs{" "}
         <select
+          className="vwSelect"
           disabled={busy}
           value={parallel}
           onChange={(e) => workers(+e.target.value)}
@@ -187,8 +193,9 @@ export default function Maintenance({
         </select>
       </label>
       <label>
-        Ordinary upload pacing{" "}
+        Upload speed limit{" "}
         <select
+          className="vwSelect"
           disabled={busy}
           value={speed}
           onChange={(e) => {

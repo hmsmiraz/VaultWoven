@@ -4,7 +4,6 @@ import { useQueue } from "../app/queue";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import {
-  ArrowLeft,
   RefreshCw,
   Check,
   ChevronRight,
@@ -50,11 +49,15 @@ function Backup({
   info,
   reload,
   wifiOnly,
+  networkControl,
+  savingWifi,
 }: {
   account: Provider;
   info: Status;
   reload: () => void;
   wifiOnly: boolean;
+  networkControl: React.ReactNode;
+  savingWifi: boolean;
 }) {
   const [draft, set] = useState<Preferences>(() => ({
     ...defaults,
@@ -138,7 +141,7 @@ function Backup({
       {edit && (
         <>
           <div className="box">
-            <h2>Photo access</h2>
+            <h2>1. Photo access</h2>
             <p>
               {info.access === "None"
                 ? "Choose what your device can share with VaultWoven."
@@ -166,29 +169,42 @@ function Backup({
                 : "Review access"}
             </button>
             {info.access !== "None" && (
-              <div className="albums">
-                {[
-                  {
-                    id: "*",
-                    title: "All accessible albums",
-                    count: rows.reduce((n, r) => n + r.count, 0),
-                  },
-                  ...rows,
-                ].map((row) => (
-                  <label key={row.id}>
-                    <input
-                      type="checkbox"
-                      checked={draft.albums.includes(row.id)}
-                      onChange={() => toggle(row.id)}
-                    />
-                    <span>{row.title}</span>
-                    <small>{row.count}</small>
-                  </label>
-                ))}
-              </div>
+              <>
+                {" "}
+                <h2 className="albumStep">2. Choose albums</h2>
+                <p aria-live="polite">
+                  {draft.albums.includes("*")
+                    ? "All accessible albums selected"
+                    : draft.albums.length
+                      ? draft.albums.length + " selected"
+                      : "Select at least one album to continue."}
+                </p>
+                <div className="albums">
+                  {[
+                    {
+                      id: "*",
+                      title: "All accessible albums",
+                      count: rows.reduce((n, r) => n + r.count, 0),
+                    },
+                    ...rows,
+                  ].map((row) => (
+                    <label key={row.id}>
+                      <input
+                        type="checkbox"
+                        checked={draft.albums.includes(row.id)}
+                        onChange={() => toggle(row.id)}
+                      />
+                      <span>{row.title}</span>
+                      <small>{row.count}</small>
+                    </label>
+                  ))}
+                </div>
+              </>
             )}
           </div>
           <div className="box">
+            <h2>3. Backup options</h2>
+            {networkControl}
             {(["videos", "charging", "battery"] as const).map((k, i) => (
               <label key={k}>
                 {
@@ -213,8 +229,22 @@ function Backup({
                 ? "Keep VaultWoven open for uploads. iOS can schedule checks and notify you when more files are ready. iCloud originals may need to download first."
                 : "Android schedules checks and may delay uploads."}
             </p>
+            <p>
+              {info.access === "None"
+                ? "Allow photo access to choose albums."
+                : !draft.albums.length
+                  ? "Choose an album above to enable backup."
+                  : "Ready to back up " +
+                    (draft.videos ? "photos and videos" : "photos") +
+                    (wifiOnly ? " on Wi-Fi." : " on Wi-Fi or mobile data.")}
+            </p>
             <button
-              disabled={busy || info.access === "None" || !draft.albums.length}
+              disabled={
+                busy ||
+                savingWifi ||
+                info.access === "None" ||
+                !draft.albums.length
+              }
               onClick={() =>
                 run(async () => {
                   await phone.configure({
@@ -603,6 +633,26 @@ function App() {
       setSavingWifi(false);
     }
   }
+  const networkControl = (
+    <>
+      {" "}
+      <label>
+        Wi-Fi only
+        <input
+          type="checkbox"
+          role="switch"
+          checked={wifiOnly}
+          disabled={!state || savingWifi}
+          onChange={(e) => void changeWifi(e.target.checked)}
+        />
+      </label>
+      <p>
+        {wifiOnly
+          ? "Uploads wait for Wi-Fi."
+          : "Uploads can use mobile data. Data charges may apply."}
+      </p>
+    </>
+  );
   const info =
     state?.key === p?.key
       ? state
@@ -631,11 +681,6 @@ function App() {
           />
         ) : (
           "VaultWoven"
-        )}
-        {p && history.current.length > 0 && (
-          <button className="round backButton" aria-label="Back" onClick={back}>
-            <ArrowLeft />
-          </button>
         )}
         <span />
         {p && [2, 3, 4].includes(tab) && (
@@ -777,6 +822,8 @@ function App() {
             </div>
             {tab === 2 && info && (
               <Backup
+                networkControl={networkControl}
+                savingWifi={savingWifi}
                 wifiOnly={wifiOnly}
                 account={p}
                 info={info}
@@ -786,22 +833,7 @@ function App() {
             {tab === 3 && (
               <>
                 <div className="box">
-                  <label>
-                    Wi-Fi only
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      checked={wifiOnly}
-                      disabled={!state || savingWifi}
-                      onChange={(e) => void changeWifi(e.target.checked)}
-                    />
-                  </label>
-                  <p>
-                    {wifiOnly
-                      ? "Uploads wait for Wi-Fi."
-                      : "Uploads can use mobile data. Data charges may apply."}
-                  </p>
-
+                  {networkControl}
                   <button className="line" onClick={() => go(2)}>
                     Gallery permissions <ChevronRight />
                   </button>

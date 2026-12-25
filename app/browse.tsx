@@ -635,9 +635,10 @@ export default function Browse({
                 <h3>{groupHeading(i)}</h3>
               )}
             <Tile
+              collection={filtered}
               provider={p}
               item={i}
-              onView={() => update(i, { viewed: Date.now() })}
+              onView={(viewed) => update(viewed, { viewed: Date.now() })}
             >
               {selecting && (
                 <input

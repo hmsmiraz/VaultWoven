@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 import Capacitor
 import Photos
 import PhotosUI
@@ -11,6 +12,15 @@ import BackgroundTasks
 class VaultController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(GalleryBackup())
+        let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleBack(_:)))
+        edge.edges = .left
+        webView?.addGestureRecognizer(edge)
+    }
+
+    @objc private func handleBack(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        guard gesture.state == .ended,
+              gesture.translation(in: gesture.view).x > 50 else { return }
+        webView?.evaluateJavaScript("window.dispatchEvent(new Event('vaultwoven:back', {cancelable:true}))", completionHandler: nil)
     }
 }
 

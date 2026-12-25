@@ -45,7 +45,21 @@ export default function FileDrop({
   }
   return (
     <div className="file-drop">
-      <h2>Attach files</h2>
+      <h2>{settings ? "Back up files" : "Attach files"}</h2>
+      {settings && destination && (
+        <p>
+          Choose files below, review them in Transfers, then select Upload. Keep
+          this tab open until the upload finishes.
+        </p>
+      )}
+      {settings && destination && (
+        <button
+          type="button"
+          onClick={() => document.getElementById("backup-options")?.focus()}
+        >
+          Upload preferences
+        </button>
+      )}
       <input
         hidden
         multiple

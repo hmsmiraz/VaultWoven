@@ -1,9 +1,23 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { invalidatePreview, preview } from "./previews";
 import { bytes } from "./engine";
 import type { Item, Provider } from "./storage";
 
+function isPhoto(item: Item) {
+  return /^image\/(png|jpe?g|gif|webp|avif|bmp|heic|heif|tiff|svg\+xml)$/i.test(
+    item.mime?.split(";")[0].trim() || "",
+  );
+}
+function canStream(item: Item) {
+  return (
+    item.size > 24 * 1024 * 1024 &&
+    !!item.parts &&
+    typeof MediaSource !== "undefined"
+  );
+}
 export default function Tile({
+  collection,
   item,
   provider,
   children,
@@ -12,7 +26,8 @@ export default function Tile({
   item: Item;
   provider: Provider;
   children: React.ReactNode;
-  onView?: () => void;
+  collection: Item[];
+  onView?: (item: Item) => void;
 }) {
   const [src, setSrc] = useState(""),
     [attempt, retry] = useState(0),
@@ -27,16 +42,35 @@ export default function Tile({
     /^image\/jpe?g$/,
     "image/jpeg",
   );
-  const image =
-    /^image\/(png|jpeg|gif|webp|avif|bmp|heic|heif|tiff|svg\+xml)$/.test(mime);
+  const image = isPhoto(item);
   const video = mime.startsWith("video/"),
     audio = mime.startsWith("audio/"),
     pdf = mime === "application/pdf",
     plain = /^(text\/(plain|csv|markdown)|application\/json)($|;)/.test(mime);
   const supported = image || video || audio || pdf || plain;
   const oversized = item.size > (plain ? 2 : 24) * 1024 * 1024;
-  const streamable =
-    video && oversized && !!item.parts && typeof MediaSource !== "undefined";
+  const streamable = video && canStream(item);
+  const [current, select] = useState<Item>();
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const shown = current ?? item;
+  const media =
+    open && (image || video)
+      ? collection.filter(
+          (i) =>
+            (isPhoto(i) || i.mime?.startsWith("video/")) &&
+            (i.size <= 24 * 1024 * 1024 ||
+              (i.mime?.startsWith("video/") && canStream(i))),
+        )
+      : [];
+  const index = media.findIndex((i) => i.id === shown.id);
+  function step(direction: number) {
+    const next = media[index + direction];
+    if (!next || index < 0) return;
+    viewer.current?.focus({ preventScroll: true });
+    select(next);
+    scale(1);
+    onView?.(next);
+  }
   useEffect(() => {
     setSrc("");
     fail(false);
@@ -110,7 +144,7 @@ export default function Tile({
             retry((n) => n + 1);
             return;
           }
-          onView?.();
+          onView?.(item);
           view(true);
           viewer.current?.showModal();
         }}
@@ -149,46 +183,96 @@ export default function Tile({
       </div>
       <dialog
         ref={viewer}
-        aria-label={"Preview " + item.name}
+        aria-label={"Preview " + shown.name}
+        onKeyDown={(e) => {
+          if (
+            media.length < 2 ||
+            e.altKey ||
+            e.ctrlKey ||
+            e.metaKey ||
+            e.target instanceof HTMLVideoElement
+          )
+            return;
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            step(e.key === "ArrowLeft" ? -1 : 1);
+          }
+        }}
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          swipe.current =
+            zoom === 1 && e.touches.length === 1
+              ? { x: t.clientX, y: t.clientY }
+              : null;
+        }}
+        onTouchEnd={(e) => {
+          const start = swipe.current;
+          swipe.current = null;
+          if (!start || e.touches.length) return;
+          const t = e.changedTouches[0],
+            dx = t.clientX - start.x;
+          if (
+            Math.abs(dx) > 50 &&
+            Math.abs(dx) > 1.5 * Math.abs(t.clientY - start.y)
+          )
+            step(dx < 0 ? 1 : -1);
+        }}
         className="viewer"
         onClick={(e) => {
           if (e.target === viewer.current) viewer.current?.close();
         }}
         onClose={() => {
           view(false);
+          select(undefined);
+          swipe.current = null;
           scale(1);
         }}
       >
         <div>
-          <strong>{item.name}</strong>
-          {image && (
+          <strong aria-live="polite">{shown.name}</strong>
+          {media.length > 1 && (
+            <span className="previewSteps">
+              <button
+                aria-label="Previous"
+                disabled={index <= 0}
+                onClick={() => step(-1)}
+              >
+                <ChevronLeft size={20} />
+              </button>
+              {index + 1} / {media.length}
+              <button
+                aria-label="Next"
+                disabled={index >= media.length - 1}
+                onClick={() => step(1)}
+              >
+                <ChevronRight size={20} />
+              </button>
+            </span>
+          )}
+          {isPhoto(shown) && (
             <button onClick={() => scale(zoom === 3 ? 1 : zoom + 1)}>
               Zoom {zoom}×
             </button>
           )}
           <button onClick={() => viewer.current?.close()}>Close</button>
         </div>
-        {streamable && open && <Player item={item} provider={provider} />}
-        {src &&
-          open &&
-          (video ? (
-            <video controls playsInline src={src} />
-          ) : image && small ? (
-            <FullImage
-              item={item}
+        {open &&
+          (image || video) &&
+          (canStream(shown) ? (
+            <Player key={shown.id} item={shown} provider={provider} />
+          ) : (
+            <MediaPreview
+              key={shown.id}
+              item={shown}
               provider={provider}
               zoom={zoom}
-              thumbnail={src}
+              thumbnail={shown.id === item.id && small ? src : ""}
+              originalUrl={shown.id === item.id && !small ? src : ""}
             />
-          ) : image ? (
-            <div style={{ overflow: "auto", maxHeight: "75vh" }}>
-              <img
-                style={{ width: zoom * 100 + "%", maxHeight: zoom * 75 + "vh" }}
-                alt={item.name}
-                src={src}
-              />
-            </div>
-          ) : audio ? (
+          ))}
+        {src &&
+          open &&
+          (audio ? (
             <audio controls src={src} />
           ) : plain ? (
             <pre style={{ whiteSpace: "pre-wrap" }}>{text}</pre>
@@ -205,7 +289,8 @@ export default function Tile({
     </article>
   );
 }
-function FullImage({
+function MediaPreview({
+  originalUrl,
   item,
   provider,
   zoom,
@@ -214,6 +299,7 @@ function FullImage({
   item: Item;
   provider: Provider;
   zoom: number;
+  originalUrl: string;
   thumbnail: string;
 }) {
   const [src, set] = useState("");
@@ -224,6 +310,7 @@ function FullImage({
       disposed = false;
     fail(false);
     set("");
+    if (originalUrl) return;
     preview(provider, item, true)
       .then(({ blob }) => {
         if (disposed) return;
@@ -237,23 +324,28 @@ function FullImage({
       disposed = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [provider, item, attempt]);
+  }, [provider, item, attempt, originalUrl]);
+  const url = originalUrl || src;
   return (
     <div style={{ overflow: "auto", maxHeight: "75vh" }}>
       {error ? (
         <button onClick={() => retry((x) => x + 1)}>Retry original</button>
       ) : (
-        !src && <p role="status">Loading original…</p>
+        !url && <p role="status">Loading original…</p>
       )}
-      <img
-        alt={item.name}
-        src={error || !src ? thumbnail : src}
-        onError={() => {
-          invalidatePreview(provider, item);
-          fail(true);
-        }}
-        style={{ width: zoom * 100 + "%", maxHeight: zoom * 75 + "vh" }}
-      />
+      {item.mime?.startsWith("video/")
+        ? url && <video src={url} playsInline controls />
+        : (thumbnail || (url && !error)) && (
+            <img
+              alt={item.name}
+              src={error || !url ? thumbnail : url}
+              onError={() => {
+                invalidatePreview(provider, item);
+                fail(true);
+              }}
+              style={{ width: zoom * 100 + "%", maxHeight: zoom * 75 + "vh" }}
+            />
+          )}
     </div>
   );
 }

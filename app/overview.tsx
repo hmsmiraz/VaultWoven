@@ -172,7 +172,12 @@ export function Overview({
           {provider && recent.length ? (
             <div className="gallery">
               {recent.slice(0, 8).map((item) => (
-                <Tile key={item.id} item={item} provider={provider}>
+                <Tile
+                  collection={recent.slice(0, 8)}
+                  key={item.id}
+                  item={item}
+                  provider={provider}
+                >
                   <button
                     aria-label={"Download " + item.name}
                     onClick={() => download(item)}

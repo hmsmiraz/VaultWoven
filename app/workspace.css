@@ -546,3 +546,20 @@ nav a:focus-visible,
 .transferSummary label:has(select:focus-visible) {
   outline: none;
 }
+
+.maintenance label:has(select.vwSelect, input[type="number"]) {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  max-width: 440px;
+}
+.maintenance select.vwSelect,
+.maintenance input[type="number"] {
+  width: 144px;
+  min-height: 44px;
+}
+#backup-options {
+  scroll-margin-top: 100px;
+}

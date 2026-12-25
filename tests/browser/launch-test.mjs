@@ -174,7 +174,19 @@ try {
         await page.locator(".connections:visible").count(),
         label === "Settings" ? 1 : 0,
       );
-      if (label === "Transfers") {
+      if (label === "Settings") {
+        await page.getByRole("button", { name: "Upload preferences" }).click();
+        assert(
+          await page
+            .locator("#backup-options")
+            .evaluate((el) => document.activeElement === el),
+        );
+        assert.equal(
+          await page.locator(".maintenance select.vwSelect").count(),
+          2,
+        );
+      }
+      if (label === "Transfers" || label === "Settings") {
         const jobs = page.getByRole("combobox", { name: "Parallel jobs" });
         assert.equal(
           await jobs.evaluate((el) => getComputedStyle(el).borderRadius),
