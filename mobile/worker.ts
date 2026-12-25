@@ -14,6 +14,8 @@ export type Preferences = {
   key: string;
 };
 export type Status = Preferences & {
+  online: boolean;
+  onWifi: boolean;
   access: string;
   status: string;
   done: number;

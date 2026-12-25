@@ -139,6 +139,9 @@ public final class GalleryBackup: CAPPlugin, CAPBridgedPlugin, PHPhotoLibraryCha
     }
     private func report(_ call: CAPPluginCall) {
         var result = Self.prefs
+        let path = network.currentPath
+        result["online"] = path.status == .satisfied
+        result["onWifi"] = path.usesInterfaceType(.wifi)
         result["access"] = Self.permission
         result["status"] = message
         result["done"] = done

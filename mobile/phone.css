@@ -530,3 +530,15 @@
     padding-bottom: calc(20px + env(safe-area-inset-bottom));
   }
 }
+
+.phone .phoneImports .importButtons {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+}
+.phone .phoneImports .importButtons button + button {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+}

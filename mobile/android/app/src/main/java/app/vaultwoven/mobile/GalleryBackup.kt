@@ -82,6 +82,10 @@ class GalleryBackup: Plugin() {
 
     @PluginMethod fun status(call:PluginCall){
         val state=JSObject(prefs.getString("config","{}")!!)
+        val manager=context.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps=manager.getNetworkCapabilities(manager.activeNetwork)
+        state.put("online",caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)==true)
+        state.put("onWifi",caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)==true)
         state.put("access",context.accessLevel())
         state.put("notifications",SDK_INT<33 || context.has(POST_NOTIFICATIONS))
         state.put("status",prefs.getString("status","Off"))

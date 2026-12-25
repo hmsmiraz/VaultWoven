@@ -37,6 +37,7 @@ export const fmt = (n: number) =>
 export function useQueue(
   p: Provider | undefined,
   refresh: () => Promise<void>,
+  network?: () => Promise<string>,
 ) {
   const [jobs, set] = useState<Task[]>([]),
     [sources, show] = useState<Source[]>([]),
@@ -130,7 +131,18 @@ export function useQueue(
                   await new Promise((r) => setTimeout(r, 300));
                 for (let attempt = 0; attempt < 4; attempt++) {
                   try {
-                    await processTask(p!, job, flag, (j) => {
+                    if (network && (await network())) break;
+                    const destination: Provider = network
+                      ? {
+                          ...p!,
+                          async save(file, item) {
+                            if (await network())
+                              throw Error("Uploads suspended");
+                            return p!.save(file, item);
+                          },
+                        }
+                      : p!;
+                    await processTask(destination, job, flag, (j) => {
                       if (version.current === epoch) report(j);
                     });
                     break;

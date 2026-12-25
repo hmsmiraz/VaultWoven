@@ -42,7 +42,12 @@ try {
   await page.goto("https://localhost/");
   await page.evaluate(() => {
     localStorage.telegramPreferred = "yes";
-    const state = { access: "None", notifications: false };
+    const state = {
+      online: true,
+      onWifi: false,
+      access: "None",
+      notifications: false,
+    };
     const items = new Map();
     window.channel = {
       key: "tg:-7",
@@ -133,6 +138,17 @@ try {
   );
   await page.evaluate(() => window.vwStart({ token: "other", key: "tg:-8" }));
   assert.equal(await page.evaluate(() => window.vwResult), "other:failed");
+  await button("Settings").click();
+  const wifi = page.getByRole("switch", { name: "Wi-Fi only" });
+  await wifi.uncheck();
+  await page.waitForFunction(
+    async () => (await window.testPhone.status()).wifi === false,
+  );
+  await wifi.check();
+  await page.waitForFunction(
+    async () => (await window.testPhone.status()).wifi === true,
+  );
+  await button("Backup").click();
   await button("Pause").click();
   await button("Enable automatic backup").waitFor();
   await button("Settings").click();
@@ -152,19 +168,50 @@ try {
     ["google-media", "one.jpg"],
     ["Apple-Photos-files", "two.jpg"],
   ]) {
-    await page.locator("#" + id).setInputFiles({
-      name,
-      mimeType: "image/jpeg",
-      buffer: Buffer.from(name),
-    });
-    await button("Review in Backup").click();
-    await button("Upload queue to Telegram").click();
-    await page.getByText(/1 uploaded/).waitFor();
+    await page.locator("#" + id).setInputFiles(
+      (id === "google-media" ? [name, "three.jpg"] : [name]).map((name) => ({
+        name,
+        mimeType: "image/jpeg",
+        buffer: Buffer.from(name),
+      })),
+    );
+    if (id === "google-media") {
+      await page.getByText(/Waiting for Wi-Fi/).waitFor();
+      assert.equal(
+        await page.evaluate(async () => (await window.channel.list()).length),
+        1,
+      );
+      await button("Settings").click();
+      await page.evaluate(() => {
+        const list = window.channel.list;
+        window.channel.list = async () => {
+          if (!window.recovered) throw Error("unsafe");
+          return list();
+        };
+      });
+      await page.getByRole("switch", { name: "Wi-Fi only" }).uncheck();
+      await button("Backup").click();
+      await button("Retry import").waitFor();
+      for (const width of [320, 360, 412, 540]) {
+        await page.setViewportSize({ width, height: 800 });
+        const retry = await button("Retry import").boundingBox();
+        const skip = await button("Skip this item").boundingBox();
+        assert(skip.y >= retry.y + retry.height + 8);
+      }
+      await page.evaluate(() => (window.recovered = true));
+      await button("Retry import").click();
+    } else {
+      await button("Review in Backup").click();
+      await button("Upload queue to Telegram").click();
+    }
+    await page
+      .getByText(id === "google-media" ? /2 uploaded/ : /1 uploaded/)
+      .waitFor();
     await button("Settings").click();
   }
   assert.equal(
     await page.evaluate(async () => (await window.channel.list()).length),
-    3,
+    4,
   );
   for (const width of [320, 360, 412, 800]) {
     await page.setViewportSize({ width, height: 760 });
@@ -220,14 +267,14 @@ try {
   await button("Photos").click();
   await button("Select").click();
   await button("Select all").click();
-  await button("Delete (3)").waitFor();
+  await button("Delete (4)").waitFor();
   await button("Clear all").click();
   await button("Select one.jpg").click();
   page.once("dialog", (d) => d.dismiss());
   await button("Delete (1)").click();
   assert.equal(
     await page.evaluate(async () => (await window.channel.list()).length),
-    3,
+    4,
   );
   await button("Files").click();
   await page.getByLabel("Search files").fill("two.jpg");
@@ -238,7 +285,7 @@ try {
   await page.getByText("Deleted 1 from Telegram.").waitFor();
   assert.equal(
     await page.evaluate(async () => (await window.channel.list()).length),
-    2,
+    3,
   );
   console.log(
     platform +

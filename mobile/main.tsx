@@ -52,10 +52,12 @@ function Backup({
   account,
   info,
   reload,
+  wifiOnly,
 }: {
   account: Provider;
   info: Status;
   reload: () => void;
+  wifiOnly: boolean;
 }) {
   const [draft, set] = useState<Preferences>(() => ({
     ...defaults,
@@ -190,26 +192,24 @@ function Backup({
             )}
           </div>
           <div className="box">
-            {(["videos", "wifi", "charging", "battery"] as const).map(
-              (k, i) => (
-                <label key={k}>
-                  {
-                    [
-                      "Include videos",
-                      "Wi-Fi only",
-                      "Only while charging",
-                      "Pause on low battery",
-                    ][i]
-                  }
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={draft[k]}
-                    onChange={() => set({ ...draft, [k]: !draft[k] })}
-                  />
-                </label>
-              ),
-            )}
+            {(["videos", "charging", "battery"] as const).map((k, i) => (
+              <label key={k}>
+                {
+                  [
+                    "Include videos",
+
+                    "Only while charging",
+                    "Pause on low battery",
+                  ][i]
+                }
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={draft[k]}
+                  onChange={() => set({ ...draft, [k]: !draft[k] })}
+                />
+              </label>
+            ))}
             <p>
               Telegram cloud channels are not end-to-end encrypted.{" "}
               {ios
@@ -220,7 +220,11 @@ function Backup({
               disabled={busy || info.access === "None" || !draft.albums.length}
               onClick={() =>
                 run(async () => {
-                  await phone.configure({ ...draft, enabled: true });
+                  await phone.configure({
+                    ...draft,
+                    wifi: wifiOnly,
+                    enabled: true,
+                  });
                   show(false);
                 })
               }
@@ -254,7 +258,23 @@ function App() {
   useEffect(() => {
     void phone.appearance({ dark: !p || dark }).catch(() => {});
   }, [dark, p]);
-  const imports = useQueue(p, refresh);
+  const [savingWifi, setSavingWifi] = useState(false);
+  const wifiKey = "wifiOnly." + p?.key;
+  function onlyWifi(current?: Status) {
+    if (current && current.key === p?.key && current.enabled)
+      return current.wifi;
+    const saved = localStorage.getItem(wifiKey);
+    return saved === null
+      ? current?.key !== p?.key || current?.wifi !== false
+      : saved === "true";
+  }
+  const wifiOnly = onlyWifi(state);
+  async function network() {
+    const current = await phone.status();
+    if (!current.online) return "Waiting for a network";
+    return onlyWifi(current) && !current.onWifi ? "Waiting for Wi-Fi" : "";
+  }
+  const imports = useQueue(p, refresh, network);
   useEffect(() => {
     if (!ios || !p || state?.key !== p.key || !state.enabled) return;
     const failed = () =>
@@ -286,8 +306,21 @@ function App() {
             : "",
         );
       }
-    } catch {
-      say("Cannot read the private channel. Check your connection.");
+    } catch (err) {
+      if (
+        seq.current === n &&
+        err instanceof Error &&
+        /unsafe|index|Changed media/i.test(err.message)
+      ) {
+        say(
+          "Telegram channel or backup index changed. Check the owner, channel privacy and backup index before retrying.",
+        );
+        return;
+      }
+      if (seq.current === n)
+        say(
+          "Cannot read Telegram. Check your connection and private channel, then tap refresh.",
+        );
     }
   }
   useEffect(() => {
@@ -450,6 +483,32 @@ function App() {
       beforeLogout={() => phone.pause()}
     />
   );
+
+  async function changeWifi(wifi: boolean) {
+    if (!state || !p) return;
+    setSavingWifi(true);
+    try {
+      if (state.key === p.key && state.enabled) {
+        const { key, albums, charging, battery, videos } = state;
+        const updated = await phone.configure({
+          key,
+          albums,
+          charging,
+          battery,
+          videos,
+          enabled: true,
+          wifi,
+        });
+        status(updated);
+      }
+      localStorage.setItem(wifiKey, String(wifi));
+      reload();
+    } catch {
+      say("Could not save network settings. Please retry.");
+    } finally {
+      setSavingWifi(false);
+    }
+  }
   const info =
     state?.key === p?.key
       ? state
@@ -501,7 +560,7 @@ function App() {
                     {info.enabled
                       ? info.status
                       : info.status === "Paused"
-                        ? "Backup paused"
+                        ? "Automatic backup paused"
                         : "Set up automatic backup"}
                   </strong>
                   <p>
@@ -646,6 +705,7 @@ function App() {
               <Photos
                 key={p.key}
                 review={() => go(2)}
+                network={network}
                 transfers={tab === 2}
                 target={p}
                 busy={busy || imports.running}
@@ -659,11 +719,31 @@ function App() {
               )}
             </div>
             {tab === 2 && info && (
-              <Backup account={p} info={info} reload={reload} />
+              <Backup
+                wifiOnly={wifiOnly}
+                account={p}
+                info={info}
+                reload={reload}
+              />
             )}
             {tab === 3 && (
               <>
                 <div className="box">
+                  <label>
+                    Wi-Fi only
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={wifiOnly}
+                      disabled={!state || savingWifi}
+                      onChange={(e) => void changeWifi(e.target.checked)}
+                    />
+                  </label>
+                  <p>
+                    {wifiOnly
+                      ? "Uploads wait for Wi-Fi."
+                      : "Uploads can use mobile data. Data charges may apply."}
+                  </p>
                   <label>
                     Dark theme
                     <input

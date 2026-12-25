@@ -4,7 +4,7 @@
   <p>Back up photos, videos and files to your own private Telegram channels.</p>
   <p>
     <a href="https://vaultwoven.vercel.app/"><strong>Open web app</strong></a> ·
-    <a href="https://drive.google.com/file/d/1FEJ50mE4rvfjiJagAZqVWfdCm5TsIdF-/view?usp=sharing"><strong>Download Android APK</strong></a> ·
+    <a href="https://drive.google.com/drive/folders/1DGsyyk0jVgU5P8hsfC6WkOPRozgkFI_z?usp=sharing"><strong>Download Android APK</strong></a> ·
     <a href="#install-on-iphone-or-ipad-with-safari"><strong>Install on iPhone or iPad</strong></a>
   </p>
 </div>
@@ -12,6 +12,14 @@
 Bring phone albums, Google Photos exports, iCloud originals and documents together in one searchable library. Back up from your phone, then open [VaultWoven on the web](https://vaultwoven.vercel.app/) with the same Telegram account to browse, check and recover files on a bigger screen.
 
 [Use cases](#when-to-use-vaultwoven) · [Install](#install) · [First backup](#your-first-backup) · [Automatic backup](#automatic-photo-backup) · [Photo imports](#import-google-and-apple-photos) · [Web guide](#web-workspace) · [Recover files](#recover-and-manage-files) · [Developer setup](#run-locally)
+
+## What's new in 1.0.2
+
+- **Google imports start automatically on mobile.** Select downloaded photos, videos or a Google Takeout ZIP in **Settings**. VaultWoven opens **Backup** and starts uploading to your private Telegram channel. Keep the app open until verification finishes.
+- **Choose when to use mobile data.** Turn off **Settings > Wi-Fi only** to allow cellular uploads. With Wi-Fi only enabled, queued imports wait for Wi-Fi and resume when it returns.
+- **Recover an interrupted import.** If Telegram cannot read the channel, check your connection and channel privacy, then tap **Retry import**. The retry and skip buttons now have separate space on small screens.
+
+Already using the signed Android 1.0.1 release? [Download 1.0.2](#install-the-android-apk) and choose **Update** to keep your sign-in and preferences.
 
 ## When to use VaultWoven
 
@@ -34,29 +42,29 @@ Bring phone albums, Google Photos exports, iCloud originals and documents togeth
 | Platform | Get VaultWoven | How backup works |
 | --- | --- | --- |
 | Web | [Open VaultWoven](https://vaultwoven.vercel.app/) and choose **Install** in a supported browser | Select files or folders and keep the tab open during transfers. |
-| Android 10+ | [Download the signed APK from Google Drive](https://drive.google.com/file/d/1FEJ50mE4rvfjiJagAZqVWfdCm5TsIdF-/view?usp=sharing) | Choose device albums for automatic backup. Android schedules background checks. |
+| Android 10+ | [Download the signed APK from Google Drive](https://drive.google.com/drive/folders/1DGsyyk0jVgU5P8hsfC6WkOPRozgkFI_z?usp=sharing) | Choose device albums for automatic backup. Android schedules background checks. |
 | iPhone and iPad | [Add to Home Screen](#install-on-iphone-or-ipad-with-safari) | Use the web app for manual uploads and recovery without a Mac or App Store download. |
 | Native iOS and iPadOS 16.4+ | [Build with Xcode](mobile/ios/README.md) | Choose permitted albums and keep the app open for uploads. Background refresh can remind you about new items. |
 
 ### Install the Android APK
 
-1. Open [VaultWoven 1.0.1 on Google Drive](https://drive.google.com/file/d/1FEJ50mE4rvfjiJagAZqVWfdCm5TsIdF-/view?usp=sharing) and select **Download**. The file is a signed APK, about 10.2 MiB.
-2. Open `VaultWoven-1.0.1.apk` from **Downloads**. If Android requests permission to install from this source, grant it only to a trusted browser or file manager and revoke it afterward.
+1. Open the [Android downloads folder](https://drive.google.com/drive/folders/1DGsyyk0jVgU5P8hsfC6WkOPRozgkFI_z?usp=sharing), select `VaultWoven-1.0.2.apk` and choose **Download**.
+2. Open `VaultWoven-1.0.2.apk` from **Downloads**. If Android requests permission to install from this source, grant it only to a trusted browser or file manager and revoke it afterward.
 3. Tap **Install**, open **VaultWoven** and sign in with Telegram. Choose **Backup** when you’re ready to grant photo access.
 
 **Updating from a debug build?** Android may reject the release APK because it uses a different signing key. Before uninstalling, confirm you can sign back in and recover your backups. Uninstalling clears your local session, preferences and unfinished transfers.
 
 <details>
-<summary>Verify the Android 1.0.1 download</summary>
+<summary>Verify the Android 1.0.2 download</summary>
 
 Google Drive may be unable to scan APK files. To check that your copy matches the release, run this command in PowerShell from your download folder and compare the SHA-256 value.
 
 ```powershell
-Get-FileHash .\VaultWoven-1.0.1.apk -Algorithm SHA256
+Get-FileHash .\VaultWoven-1.0.2.apk -Algorithm SHA256
 ```
 
 ```text
-20B0571F5BB0B33654B2B2A39A22A6EA51C9B1FA86D21D15B9EF6EFD348F0C8F
+F1C93E198F9D83D34455AA451CA07E9DDFF90EA786AEE33382075368299A270D
 ```
 
 You can also [build a debug APK from source](mobile/README.md#build-a-debug-apk).
@@ -101,14 +109,14 @@ Use **Transfers** to select files, or **Settings → Apple Photos** to import ph
 
 1. Open **Backup → Choose photos and videos**. Grant full access or select specific items. Limited access excludes future photos outside your selection.
 2. Select **Camera**, another available album or **All accessible albums**. Choose **Include videos** if needed.
-3. Review **Wi-Fi only**, **Only while charging** and **Pause on low battery**. Choose **Enable automatic backup**.
+3. Review **Settings > Wi-Fi only**. In **Backup**, check **Only while charging** and **Pause on low battery**. Choose **Enable automatic backup**.
 4. Use **Check now** to request a scan. Use **Pause** to stop future work. Re-enable backup to resume. Review progress in **Backup** and check uploaded items in **Photos**.
 
 Android may delay work while the phone is idle or offline. On iOS, reopen VaultWoven to continue transfers. Cloud-only originals may need to download first. The iOS scanner currently copies the still image from a Live Photo.
 
 ## Import Google and Apple Photos
 
-Open **Settings**, choose one source and review the import in **Transfers** on the web or **Backup** on mobile. Check the destination, then select **Upload queue to Telegram**. Keep VaultWoven open until verification finishes. Review the report for duplicates and skipped files.
+On Android and native iOS, selecting Google media or a Takeout ZIP in **Settings** automatically starts an import in **Backup**. Turn off **Settings > Wi-Fi only** to allow mobile data. Keep the app open. For Apple imports on mobile and all web imports, review the destination in **Backup** or **Transfers**, then select **Upload queue to Telegram**. Review the report for duplicates and skipped files.
 
 | Source | What to select |
 | --- | --- |

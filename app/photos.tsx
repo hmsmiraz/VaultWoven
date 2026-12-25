@@ -21,12 +21,14 @@ type Progress = {
 };
 export default function Photos({
   review,
+  network,
   transfers,
   target,
   busy,
   lock,
   importFile,
 }: {
+  network?: () => Promise<string>;
   review?: () => void;
   transfers: boolean;
   target?: Provider;
@@ -40,6 +42,7 @@ export default function Photos({
     related?: string,
   ) => Promise<boolean>;
 }) {
+  const [pending, schedule] = useState(false);
   const [queue, setQueue] = useState<Progress>(),
     [message, say] = useState(""),
     [link, show] = useState(""),
@@ -87,6 +90,7 @@ export default function Photos({
     }
   }, [target?.key, queue?.destination]);
   function clear() {
+    schedule(false);
     if (batch)
       statusFor(batch.source)(
         batch.source === "Apple Photos" ? "Ready" : "Disconnected",
@@ -114,8 +118,24 @@ export default function Photos({
     log.current.push(text);
     report([...log.current]);
   }
+  useEffect(() => {
+    if (
+      !pending ||
+      busy ||
+      !queue ||
+      !target ||
+      queue.destination !== target.key + "/library"
+    )
+      return;
+    const timer = setTimeout(() => {
+      schedule(false);
+      void run("upload");
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [pending, busy, queue, target]);
   async function run(source: Source | "upload", files?: File[]) {
     if (stop.current || busy) return;
+    schedule(false);
     const controller = new AbortController(),
       signal = controller.signal;
     stop.current = controller;
@@ -156,6 +176,13 @@ export default function Photos({
           duplicates: 0,
           skipped: next.skipped,
         });
+        if (network && review && target && source !== "Apple Photos") {
+          status("Queued");
+          say("Preparing Google import...");
+          review();
+          schedule(true);
+          return;
+        }
         status("Consent needed");
         say("Review the destination and files before uploading.");
         return;
@@ -178,6 +205,22 @@ export default function Photos({
           say("Paused. Keep this tab open to resume.");
           return;
         }
+        if (network) {
+          let blocked = await network();
+          while (blocked) {
+            status("Waiting");
+            say(
+              blocked +
+                ". Keep the app open to resume automatically. Change Wi-Fi only in Settings.",
+            );
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            signal.throwIfAborted();
+            if (hold.current) break;
+            blocked = await network();
+          }
+          if (hold.current) continue;
+          status("Backing up");
+        }
         const job = batch.jobs[queue.index];
         say("Backing up " + job.path);
         const file = await job.read(signal);
@@ -186,6 +229,8 @@ export default function Photos({
           queue.skipped++;
           result(job.path + " · empty or over 128 MiB");
         } else {
+          if (network && (hold.current || (await network()))) continue;
+          signal.throwIfAborted();
           const prefix =
             batch.source + "/" + (queue.folder ? queue.folder + "/" : "");
           const duplicate = await importFile(
@@ -219,7 +264,9 @@ export default function Photos({
         ? "Import cancelled."
         : e instanceof Notice
           ? e.message
-          : "Backup interrupted. Check your connection and channel, then retry.";
+          : e instanceof Error && e.message === "Transfer interrupted"
+            ? "Telegram could not verify this file. Refresh the private channel and retry the import."
+            : "Backup interrupted. Check your connection and channel, then retry.";
       if (source === "upload" && queue)
         result(queue.batch.jobs[queue.index]?.path + " · interrupted");
       say(reason);
@@ -301,6 +348,13 @@ export default function Photos({
                 </a>
               )}
             </p>
+            {network && target && (
+              <p>
+                Selected Google files start uploading automatically to{" "}
+                {target.accountName || "your account"} in Telegram. For a whole
+                album or library, select it in Takeout and import each ZIP.
+              </p>
+            )}
             {allowed && (
               <p>
                 <a
@@ -430,7 +484,7 @@ export default function Photos({
                   : "Connect Telegram to upload."}
               </p>
               {!busy && (
-                <>
+                <div className="importButtons">
                   <button disabled={!target} onClick={() => run("upload")}>
                     {paused
                       ? "Resume import"
@@ -456,7 +510,7 @@ export default function Photos({
                       Skip this item
                     </button>
                   )}
-                </>
+                </div>
               )}{" "}
             </div>{" "}
             {!busy && (
