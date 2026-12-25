@@ -25,6 +25,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/**/*.gradle
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
+            mobile/package-lock.json
       - name: Check Android SDK on the hosted runner
         run: |
           if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" || ! -x "$ANDROID_HOME/build-tools/37.0.0/aapt2" ]]; then
@@ -48,8 +53,21 @@ jobs:
           cd mobile && node check-package.mjs
       - name: Build debug APK
         working-directory: mobile/android
-        run: bash gradlew --no-daemon testDebugUnitTest assembleDebug
-      - uses: actions/upload-artifact@v4
+        shell: bash
+        run: |
+          set -eo pipefail
+          log="$RUNNER_TEMP/android-gradle.log"
+          build_apk() {
+            bash gradlew --no-daemon --max-workers=2 "$@" testDebugUnitTest assembleDebug
+          }
+          if build_apk 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          grep -q 'repo.maven.apache.org' "$log" && grep -q 'status code 429' "$log" || exit 1
+          echo "::warning::Maven Central rate limited this runner. Retrying with Google's Central mirror."
+          sleep 20
+          build_apk --init-script central-mirror.gradle
+      - uses: actions/upload-artifact@v6
         if: steps.client.outputs.publish == 'true'
         with:
           name: VaultWoven-Android-debug

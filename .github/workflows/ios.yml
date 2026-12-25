@@ -47,7 +47,7 @@ jobs:
           sleep 10
           kill -0 "$pid"
           xcrun simctl io "$device" screenshot "$RUNNER_TEMP/launch.png"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ios-simulator-launch
           path: ${{ runner.temp }}/launch.png

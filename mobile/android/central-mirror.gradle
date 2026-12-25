@@ -1,0 +1,10 @@
+// Apply only on a rate-limited CI retry, including Capacitor subprojects.
+gradle.beforeProject { project ->
+    [project.buildscript.repositories, project.repositories].each { repos ->
+        repos.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repo ->
+            if (repo.url?.host == 'repo.maven.apache.org') {
+                repo.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+            }
+        }
+    }
+}
