@@ -111,6 +111,9 @@ export async function library(create: boolean): Promise<Provider> {
       throw Error("Changed media");
     return record.caption;
   }
+  // Reuse the locations from the validated channel listing instead of
+  // requesting a fresh message for every visible thumbnail.
+  let thumbnails = new Map<number, import("@mtcute/web").Thumbnail>();
   const source = id;
   const check = validate;
   const previewText = (item: Item) =>
@@ -193,13 +196,35 @@ export async function library(create: boolean): Promise<Provider> {
   return {
     key: "tg:" + id,
     accountName: user.displayName || user.username || "Telegram",
+    async thumbnail(item) {
+      const ref = item.remote && thumbnails.get(item.remote);
+      if (!ref) return;
+      return new Blob([Uint8Array.from(await tg.downloadAsBuffer(ref))], {
+        type: "image/jpeg",
+      });
+    },
     async list() {
       await validate();
       await readIndex();
       const files: Item[] = [];
+      const available = new Map<number, import("@mtcute/web").Thumbnail>();
       const previews = new Map<string, number>();
       for await (const m of tg.iterHistory(id)) {
         const text = captionFor(m);
+        const media = m.media;
+        if (
+          media &&
+          (media.type === "photo" || media.type === "document") &&
+          (m.sender.id === id || m.sender.id === user.id)
+        ) {
+          const thumb = media.thumbnails
+            ?.filter(
+              (t) =>
+                !t.isVideo && t.width > 0 && t.width <= 800 && t.height <= 800,
+            )
+            .sort((a, b) => b.width - a.width)[0];
+          if (thumb) available.set(m.id, thumb);
+        }
         const direct = records.has(m.id) ? undefined : nativeItem(m);
         if (direct) {
           files.push(direct);
@@ -238,6 +263,7 @@ export async function library(create: boolean): Promise<Provider> {
         } catch {}
       }
       for (const i of files) i.preview = previews.get(previewText(i));
+      thumbnails = available;
       return files;
     },
     async save(file, i) {

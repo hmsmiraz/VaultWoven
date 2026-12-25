@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from "react";
+﻿import { useNotice } from "./feedback";
+import { useEffect, useRef, useState } from "react";
 import {
   all,
   forget,
@@ -41,7 +42,7 @@ export function useQueue(
 ) {
   const [jobs, set] = useState<Task[]>([]),
     [sources, show] = useState<Source[]>([]),
-    [message, say] = useState(""),
+    [message, say] = useNotice(),
     [running, run] = useState(false),
     [parallel, workers] = useState(1);
   const queueStop = useRef(false);
@@ -101,7 +102,7 @@ export function useQueue(
     set((old) => [...staged, ...old.filter((i) => !ids.has(i.id))]);
     return staged;
   }
-  async function pump(todo: Task[]) {
+  async function pump(todo: Task[], silent = false) {
     if (!p || active.current || !todo.length) return;
     const epoch = version.current;
     queueStop.current = false;
@@ -180,7 +181,22 @@ export function useQueue(
           await Promise.all(Array.from({ length: parallel }, worker));
           if (queueStop.current)
             for (const job of tasks) await stop(job, "Paused");
-          if (epoch === version.current) await refresh();
+          if (epoch === version.current) {
+            await refresh();
+            if (!silent) {
+              const completed = todo.filter(
+                (j) => j.state === "Complete",
+              ).length;
+              say(
+                completed === todo.length
+                  ? "Backup complete. " + completed + " verified."
+                  : completed +
+                      " of " +
+                      todo.length +
+                      " verified. Check Transfers for remaining files.",
+              );
+            }
+          }
         },
       );
     } catch {
@@ -345,7 +361,7 @@ export function useQueue(
     if (!p || active.current) throw Error("Busy");
     const tasks = await submit([{ file, path, captured, related }], origin);
     if (!tasks?.length) throw Error("Storage full");
-    await pump(tasks);
+    await pump(tasks, true);
     if (tasks[0].state !== "Complete") throw Error("Transfer interrupted");
     return tasks[0].reused || false;
   }
@@ -433,7 +449,6 @@ export function useQueue(
           </button>
         </article>
       ))}
-      <p role="status">{message}</p>
     </div>
   );
   async function reselect(j: Task, file?: File) {
@@ -465,19 +480,25 @@ export function useQueue(
       )}
       {overview}
       {tools}
-      <p>
-        {fmt(done)} / {fmt(total)} · Parallel jobs{" "}
-        <select
-          disabled={running}
-          aria-label="Parallel jobs"
-          value={parallel}
-          onChange={(e) => changeWorkers(Number(e.target.value))}
-        >
-          <option>1</option>
-          <option>2</option>
-          <option>3</option>
-        </select>
-      </p>
+      <div className="transferSummary">
+        <div>
+          {fmt(done)} / {fmt(total)}
+        </div>
+        <label>
+          Parallel jobs
+          <select
+            className="vwSelect"
+            disabled={running}
+            aria-label="Parallel jobs"
+            value={parallel}
+            onChange={(e) => changeWorkers(Number(e.target.value))}
+          >
+            <option>1</option>
+            <option>2</option>
+            <option>3</option>
+          </select>
+        </label>
+      </div>
       <progress aria-label="Transfer progress" value={done} max={total || 1} />
       {jobs.map((j) => (
         <article key={j.id}>

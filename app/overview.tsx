@@ -156,6 +156,7 @@ export function Overview({
           <div className="ovHeading">
             <h2>Recent photos</h2>
             <select
+              className="vwSelect"
               aria-label="Recent photo period"
               value={days}
               onChange={(e) => period(Number(e.target.value))}

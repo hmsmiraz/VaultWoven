@@ -1,4 +1,5 @@
 ﻿"use client";
+import { useNotice, Loading } from "./feedback";
 import { useEffect, useState, useRef } from "react";
 import { Install } from "./shell";
 import { Navigation, Support, ThemeButton } from "./navigation";
@@ -25,7 +26,7 @@ const pages = [
 export default function Home() {
   const [items, list] = useState<Item[]>([]),
     [file, pick] = useState<File>(),
-    [msg, say] = useState(""),
+    [, say] = useNotice(),
     [busy, lock] = useState(false);
   const [dark, theme] = useState(false),
     [page, go] = useState("Sign in");
@@ -55,17 +56,18 @@ export default function Home() {
     return () => window.removeEventListener("hashchange", navigate);
   }, [provider]);
   const reads = useRef(0);
-  const [warning, warn] = useState("");
+  const [warning, warn] = useNotice(true);
   const [refreshing, spin] = useState(false);
-  async function refresh(force = true) {
+  async function refresh(force = true, foreground = true) {
     if (!provider) return;
     const seq = ++reads.current;
-    spin(true);
+    warn("");
+    spin(foreground);
     try {
       const data = await snapshot(provider, force);
-      if (seq !== reads.current) return;
+      if (seq !== reads.current) return false;
       await remember(provider, data).catch(() => {});
-      if (seq !== reads.current) return;
+      if (seq !== reads.current) return false;
       list(data.items);
       warn(
         data.warnings
@@ -73,9 +75,11 @@ export default function Home() {
               " invalid or conflicting checkpoints. Showing last valid revisions."
           : "",
       );
+      return !data.warnings;
     } catch {
       if (seq === reads.current)
         warn("Library unavailable. Check the connection and rescan.");
+      return false;
     } finally {
       if (seq === reads.current) spin(false);
     }
@@ -101,7 +105,9 @@ export default function Home() {
     };
   }, [provider]);
 
-  const queue = useQueue(provider, () => refresh(false));
+  const queue = useQueue(provider, async () => {
+    await refresh(false, false);
+  });
   function select(p?: Provider) {
     ++reads.current;
     warn("");
@@ -115,7 +121,7 @@ export default function Home() {
   async function transfer(item?: Item) {
     if (!provider) return;
     lock(true);
-    say("Checking file…");
+    say("");
     try {
       if (item) {
         if (item.size > 128 * 1024 * 1024) {
@@ -260,6 +266,16 @@ export default function Home() {
       >
         Skip to content
       </a>
+      <Loading
+        active={
+          refreshing ||
+          (busy &&
+            !queue.running &&
+            page !== "Transfers" &&
+            page !== "Settings")
+        }
+        label={refreshing ? "Loading library" : "Working"}
+      />
       <header>
         <Navigation
           items={items}
@@ -330,7 +346,9 @@ export default function Home() {
             busy={busy || queue.running}
             lock={lock}
             settings={page === "Settings"}
-            refresh={refresh}
+            refresh={async () => {
+              await refresh();
+            }}
             parallel={queue.parallel}
             workers={queue.changeWorkers}
           />
@@ -342,10 +360,6 @@ export default function Home() {
             destination={"Telegram"}
           />
         </div>
-        {warning && <p role="alert">{warning}</p>}
-        {refreshing && (
-          <p role="status">Reading and checking the remote library…</p>
-        )}
         {page === "Overview" && (
           <Overview
             disabled={busy || queue.running}
@@ -411,9 +425,6 @@ export default function Home() {
               </label>
             )}
           </section>
-        )}
-        {["Photos", "Library", "Trash", "Transfers"].includes(page) && (
-          <p role="status">{msg}</p>
         )}
         {provider &&
           ["Library", "Photos", "Favorites", "Trash"].includes(page) && (

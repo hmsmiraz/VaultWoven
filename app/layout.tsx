@@ -1,4 +1,5 @@
-﻿import "./style.css";
+import { Feedback } from "./feedback";
+import "./style.css";
 import "./workspace.css";
 export const viewport = { themeColor: "#1E1B4B" };
 export const metadata = {
@@ -8,7 +9,9 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Feedback>{children}</Feedback>
+      </body>
     </html>
   );
 }

@@ -1,4 +1,5 @@
 ﻿"use client";
+import { useNotice } from "./feedback";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CloudOff, Download, X, Info } from "lucide-react";
 interface InstallEvent extends Event {
@@ -7,7 +8,7 @@ interface InstallEvent extends Event {
 export function Install() {
   const [prompt, offer] = useState<InstallEvent>();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [feedback, notify] = useState("");
+  const [, notify] = useNotice(true);
   async function install() {
     dialog.current?.close();
     if (!prompt) return;
@@ -74,7 +75,7 @@ export function Install() {
         <button onClick={() => void install()}>Install local copy</button>{" "}
         <button onClick={() => dialog.current?.close()}>Cancel</button>
       </dialog>
-      {feedback && <p role="status">{feedback}</p>}
+
       {prompt && (
         <button
           aria-label="Install"

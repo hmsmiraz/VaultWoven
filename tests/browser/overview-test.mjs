@@ -47,8 +47,62 @@ try {
   await page.locator("dialog .ovFile").waitFor();
   await page.keyboard.press("Escape");
   await click("VaultWoven home");
+  const range = page.getByLabel("Recent photo period");
+  await range.selectOption("7");
+  assert.equal(await range.inputValue(), "7");
+  assert.equal(
+    await range.evaluate((el) => getComputedStyle(el).borderRadius),
+    "11px",
+  );
+  await range.selectOption("30");
   await page.locator(".metrics button").first().click();
   await page.waitForURL("**/#Library");
+  await page.evaluate(() => {
+    const channel = window.testChannel;
+    const history = channel.iterHistory;
+    channel.iterHistory = async function* (...args) {
+      await window.scanGate;
+      if (window.simulateFailure) throw Error("offline");
+      yield* history.apply(channel, args);
+    };
+    window.simulateFailure = true;
+  });
+  const holdScan = () =>
+    page.evaluate(() => {
+      window.scanGate = new Promise((resolve) => {
+        window.releaseScan = resolve;
+      });
+    });
+  await holdScan();
+  await click("Rescan storage");
+  const loader = page.locator(".vwLoading");
+  await loader.waitFor();
+  assert(
+    await loader.evaluate((el) =>
+      getComputedStyle(el).backdropFilter.includes("blur"),
+    ),
+  );
+  await page.evaluate(() => window.releaseScan());
+  await loader.waitFor({ state: "hidden" });
+  const alert = page
+    .locator(".vwToast")
+    .filter({ hasText: "Library unavailable" });
+  await alert.waitFor();
+  const pos = await alert.boundingBox();
+  assert(pos.x > 850 && pos.y > 650);
+  assert.equal(await page.getByText("Library updated.").count(), 0);
+  await page.evaluate(() => (window.simulateFailure = false));
+  await holdScan();
+  await click("Rescan storage");
+  await loader.waitFor();
+  assert.equal(await alert.count(), 0);
+  await page.evaluate(() => window.releaseScan());
+  await page.getByText("Library updated.").waitFor();
+  await page
+    .locator(".vwToast")
+    .filter({ hasText: "Library updated." })
+    .getByRole("button")
+    .click();
   await page.getByRole("link", { name: "Favorites" }).click();
   await page.getByRole("heading", { name: "Favorites" }).waitFor();
   for (const src of ["Telegram", "Google Photos", "Apple Photos"]) {

@@ -524,3 +524,11 @@ html:has(.workspace.dark) {
 .phone .overview .metrics strong {
   padding-right: 28px;
 }
+@media (max-width: 540px) {
+  .overview .ovHeading h2 {
+    flex-basis: 100%;
+  }
+  .overview .ovHeading select {
+    margin-right: auto;
+  }
+}

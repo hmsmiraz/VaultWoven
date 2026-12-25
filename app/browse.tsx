@@ -1,3 +1,4 @@
+import { useNotice } from "./feedback";
 import {
   Search,
   SlidersHorizontal,
@@ -27,7 +28,7 @@ type Props = {
   page: string;
   busy: boolean;
   lock: (v: boolean) => void;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<void | boolean>;
   download: (i: Item) => void;
   remove: (ids: number[]) => void;
   add?: () => void;
@@ -101,7 +102,7 @@ export default function Browse({
     [history, versions] = useState(false),
     [grid, toggle] = useState(true);
   const [policy, choose] = useState("rename"),
-    [message, say] = useState(""),
+    [, say] = useNotice(),
     [days, retain] = useState(30),
     [meta, setMeta] = useState<Record<string, Private>>({});
   const key = p.key + "/private";
@@ -112,7 +113,12 @@ export default function Browse({
   const update = (i: Item, data: Private) => {
     const next = { ...meta, [i.id]: { ...meta[i.id], ...data } };
     setMeta(next);
-    void put("meta", key, next);
+    void put("meta", key, next)
+      .then(() => {
+        if (data.fav !== undefined)
+          say(data.fav ? "Added to Favorites." : "Removed from Favorites.");
+      })
+      .catch(() => say("Could not save preferences on this device."));
   };
   const trash = page === "Trash",
     photos = page === "Photos";
@@ -226,12 +232,12 @@ export default function Browse({
   async function act(fn?: () => Promise<void>) {
     if (busy) return;
     lock(true);
-    say("Working…");
+    say("");
     try {
       await fn?.();
       mark([]);
-      await refresh();
-      say((s) => (s === "Working…" ? "Library updated." : s));
+      if ((await refresh()) === false) return;
+      say((s) => (!s ? "Library updated." : s));
     } catch (e) {
       say(
         (e as Error).name === "AbortError"
@@ -368,6 +374,7 @@ export default function Browse({
           </select>
         </label>
         <button
+          className="selectionToggle"
           aria-label={selecting ? "Cancel selection" : "Select"}
           disabled={!filtered.length && !selecting}
           aria-pressed={selecting}
@@ -619,7 +626,7 @@ export default function Browse({
           )}
         </div>
       )}
-      <p role="status">{message}</p>
+
       <div className={grid ? "gallery" : "gallery rows"}>
         {rows.map((i, n) => (
           <div className="cell" key={i.id}>

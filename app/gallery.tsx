@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { bytes, original } from "./engine";
+import { invalidatePreview, preview } from "./previews";
+import { bytes } from "./engine";
 import type { Item, Provider } from "./storage";
 
 export default function Tile({
@@ -14,13 +15,18 @@ export default function Tile({
   onView?: () => void;
 }) {
   const [src, setSrc] = useState(""),
+    [attempt, retry] = useState(0),
+    [small, isSmall] = useState(false),
     [failed, fail] = useState(false),
     [zoom, scale] = useState(1),
     [text, write] = useState(""),
     [open, view] = useState(false);
   const frame = useRef<HTMLButtonElement>(null),
     viewer = useRef<HTMLDialogElement>(null);
-  const mime = item.mime?.toLowerCase() || "";
+  const mime = (item.mime?.toLowerCase().split(";")[0].trim() || "").replace(
+    /^image\/jpe?g$/,
+    "image/jpeg",
+  );
   const image =
     /^image\/(png|jpeg|gif|webp|avif|bmp|heic|heif|tiff|svg\+xml)$/.test(mime);
   const video = mime.startsWith("video/"),
@@ -32,6 +38,9 @@ export default function Tile({
   const streamable =
     video && oversized && !!item.parts && typeof MediaSource !== "undefined";
   useEffect(() => {
+    setSrc("");
+    fail(false);
+    isSmall(false);
     if (!supported || oversized || !frame.current) return;
     let disposed = false,
       url = "";
@@ -39,13 +48,16 @@ export default function Tile({
       ([entry]) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
-        original(provider, item)
-          .then(async (blob) => {
+        preview(provider, item, attempt > 0)
+          .then(async ({ blob, small }) => {
             if (disposed) return;
+            isSmall(small);
             if (plain) write(await blob.text());
             if (disposed) return;
             url = URL.createObjectURL(
-              blob.slice(0, blob.size, plain ? "text/plain" : mime),
+              small
+                ? blob
+                : blob.slice(0, blob.size, plain ? "text/plain" : mime),
             );
             setSrc(url);
           })
@@ -61,30 +73,26 @@ export default function Tile({
       observer.disconnect();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [
-    item.id,
-    item.remote,
-    item.sha,
-    provider,
-    supported,
-    oversized,
-    plain,
-    mime,
-  ]);
+  }, [item, attempt, provider, supported, oversized, plain, mime]);
+  function decodeFailed() {
+    invalidatePreview(provider, item, small);
+    if (small) retry((n) => n + 1);
+    else fail(true);
+  }
   return (
     <article className="tile">
       <button
         type="button"
         className="picture"
         ref={frame}
-        disabled={(!src && !streamable) || failed}
+        disabled={!src && !streamable && !failed}
         aria-label={
           (streamable
             ? "Play video"
             : !supported || oversized
               ? "Download to view"
               : failed
-                ? "Preview unavailable"
+                ? "Retry preview"
                 : !src
                   ? "Loading…"
                   : image || video
@@ -98,6 +106,10 @@ export default function Tile({
           item.name
         }
         onClick={() => {
+          if (failed) {
+            retry((n) => n + 1);
+            return;
+          }
           onView?.();
           view(true);
           viewer.current?.showModal();
@@ -108,7 +120,7 @@ export default function Tile({
         ) : !supported || oversized ? (
           "Download to view"
         ) : failed ? (
-          "Preview unavailable"
+          "Retry preview"
         ) : !src ? (
           "Loading…"
         ) : video ? (
@@ -117,10 +129,10 @@ export default function Tile({
             playsInline
             preload="metadata"
             src={src}
-            onError={() => fail(true)}
+            onError={decodeFailed}
           />
         ) : image ? (
-          <img alt={item.name} src={src} onError={() => fail(true)} />
+          <img alt={item.name} src={src} onError={decodeFailed} />
         ) : pdf ? (
           "Open PDF"
         ) : plain ? (
@@ -161,6 +173,13 @@ export default function Tile({
           open &&
           (video ? (
             <video controls playsInline src={src} />
+          ) : image && small ? (
+            <FullImage
+              item={item}
+              provider={provider}
+              zoom={zoom}
+              thumbnail={src}
+            />
           ) : image ? (
             <div style={{ overflow: "auto", maxHeight: "75vh" }}>
               <img
@@ -184,6 +203,58 @@ export default function Tile({
           ) : null)}
       </dialog>
     </article>
+  );
+}
+function FullImage({
+  item,
+  provider,
+  zoom,
+  thumbnail,
+}: {
+  item: Item;
+  provider: Provider;
+  zoom: number;
+  thumbnail: string;
+}) {
+  const [src, set] = useState("");
+  const [error, fail] = useState(false);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    let url = "",
+      disposed = false;
+    fail(false);
+    set("");
+    preview(provider, item, true)
+      .then(({ blob }) => {
+        if (disposed) return;
+        url = URL.createObjectURL(blob.slice(0, blob.size, item.mime));
+        set(url);
+      })
+      .catch(() => {
+        if (!disposed) fail(true);
+      });
+    return () => {
+      disposed = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [provider, item, attempt]);
+  return (
+    <div style={{ overflow: "auto", maxHeight: "75vh" }}>
+      {error ? (
+        <button onClick={() => retry((x) => x + 1)}>Retry original</button>
+      ) : (
+        !src && <p role="status">Loading original…</p>
+      )}
+      <img
+        alt={item.name}
+        src={error || !src ? thumbnail : src}
+        onError={() => {
+          invalidatePreview(provider, item);
+          fail(true);
+        }}
+        style={{ width: zoom * 100 + "%", maxHeight: zoom * 75 + "vh" }}
+      />
+    </div>
   );
 }
 function Player({ item, provider }: { item: Item; provider: Provider }) {

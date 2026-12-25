@@ -258,13 +258,7 @@
   padding: 12px;
   border-radius: 12px;
 }
-.phone .albums label {
-  justify-content: flex-start;
-}
-.albums small {
-  margin-left: auto;
-  letter-spacing: 0;
-}
+
 .phone .pair {
   display: flex;
   gap: 8px;
@@ -308,6 +302,7 @@
   font-size: 15px;
 }
 .phone .albums {
+  margin-top: 10px;
   max-height: min(36dvh, 250px);
   overflow: auto;
 }
@@ -340,11 +335,54 @@
   flex-shrink: 0;
 }
 .phone .albums label {
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 10px;
+  margin-bottom: 4px;
+  border: 1px solid transparent;
+  border-radius: 12px;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.phone .albums input[type="checkbox"] {
+  margin: 0;
+}
+.phone .albums label:has(:checked) {
+  background: var(--wash);
+  border-color: var(--accent);
 }
 .phone .albums small {
-  flex: none;
+  letter-spacing: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.phone .box label:has(input[type="checkbox"]:focus-visible) {
+  outline: none;
+}
+.phone .box label input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.phone .albums label:has(input:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.phone .box .albums label input[type="checkbox"]:focus-visible {
+  outline: none;
+}
+.phone.phone header .backButton {
+  color: inherit;
+  background: none;
+}
+.phone.phone header:has(.backButton) {
+  gap: 2px;
+  padding-inline: 6px;
+}
+@media (max-width: 370px) {
+  .phone.phone header:has(.backButton) button:not(.homeLogo) {
+    width: 40px;
+    flex: 0 0 40px;
+  }
 }
 .phone .summary {
   display: flex;

@@ -1,8 +1,10 @@
+import { useNotice, Feedback, Loading } from "../app/feedback";
 import Photos from "../app/photos";
 import { useQueue } from "../app/queue";
 import { createRoot } from "react-dom/client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import {
+  ArrowLeft,
   RefreshCw,
   Check,
   ChevronRight,
@@ -62,7 +64,7 @@ function Backup({
   const [rows, albums] = useState<
     { id: string; title: string; count: number }[]
   >([]);
-  const [error, say] = useState("");
+  const [, say] = useNotice(true);
   const [busy, lock] = useState(false);
   const [edit, show] = useState(!info.enabled);
   async function run(action: () => Promise<unknown>) {
@@ -125,7 +127,7 @@ function Backup({
         )}
         {info.enabled && (
           <button
-            className="line"
+            className="line backupPreferences"
             aria-expanded={edit}
             onClick={() => show(!edit)}
           >
@@ -179,7 +181,7 @@ function Backup({
                       checked={draft.albums.includes(row.id)}
                       onChange={() => toggle(row.id)}
                     />
-                    {row.title}
+                    <span>{row.title}</span>
                     <small>{row.count}</small>
                   </label>
                 ))}
@@ -235,17 +237,71 @@ function Backup({
           Allow backup notifications <ChevronRight />
         </button>
       )}
-      {error && <p role="alert">{error}</p>}
     </>
   );
 }
 function App() {
   const [p, select] = useState<Provider>(),
     [pending, setup] = useState(""),
-    [tab, go] = useState(4);
+    [tab, setTab] = useState(4);
+  const main = useRef<HTMLElement>(null);
+  const history = useRef<{ tab: number; scroll: number }[]>([]);
+  const restoreScroll = useRef(0);
+  function go(next: number) {
+    if (next === tab || next < 0) return;
+    history.current.push({ tab, scroll: main.current?.scrollTop || 0 });
+    restoreScroll.current = 0;
+    setTab(next);
+  }
+  useLayoutEffect(() => {
+    if (main.current) main.current.scrollTop = restoreScroll.current;
+  }, [tab]);
+  function back() {
+    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+    if (dialog) {
+      if (dialog.dispatchEvent(new Event("cancel", { cancelable: true })))
+        dialog.close();
+      return true;
+    }
+    const panel = main.current?.querySelector<HTMLButtonElement>(
+      ".galleryTools button[aria-expanded=true], .galleryTools button[aria-pressed=true].selectionToggle",
+    );
+    if (panel) {
+      panel.click();
+      return true;
+    }
+    const details = Array.from(
+      main.current?.querySelectorAll("details[open]") || [],
+    )
+      .reverse()
+      .find((el) => el.getClientRects().length);
+    if (details instanceof HTMLDetailsElement) {
+      details.open = false;
+      return true;
+    }
+    const preferences = main.current?.querySelector<HTMLButtonElement>(
+      ".backupPreferences[aria-expanded=true]",
+    );
+    if (preferences) {
+      preferences.click();
+      return true;
+    }
+    const previous = history.current.pop();
+    if (!previous) return false;
+    restoreScroll.current = previous.scroll;
+    setTab(previous.tab);
+    return true;
+  }
+  useEffect(() => {
+    function handleBack(event: Event) {
+      if (back()) event.preventDefault();
+    }
+    window.addEventListener("vaultwoven:back", handleBack);
+    return () => window.removeEventListener("vaultwoven:back", handleBack);
+  }, []);
   const [items, set] = useState<Item[]>([]),
     [state, status] = useState<Status>(),
-    [notice, say] = useState(""),
+    [, say] = useNotice(),
     [busy, lock] = useState(false);
 
   const [dark, theme] = useState(localStorage.theme !== "light");
@@ -269,7 +325,13 @@ function App() {
     if (!current.online) return "Waiting for a network";
     return onlyWifi(current) && !current.onWifi ? "Waiting for Wi-Fi" : "";
   }
-  const imports = useQueue(p, refresh, network);
+  const imports = useQueue(
+    p,
+    async () => {
+      await refresh(false);
+    },
+    network,
+  );
   useEffect(() => {
     if (!ios || !p || state?.key !== p.key || !state.enabled) return;
     const failed = () =>
@@ -282,40 +344,46 @@ function App() {
     };
   }, [p, state?.enabled, state?.key]);
   const seq = useRef(0);
+  const [reading, read] = useState(false);
   function reload() {
     void phone
       .status()
       .then((s) => status({ ...defaults, ...s }))
       .catch(() => say("Device backup service unavailable."));
   }
-  async function refresh() {
+  const [readError, warn] = useNotice(true);
+  async function refresh(foreground = true) {
+    warn("");
     if (!p) return;
     const n = ++seq.current;
+    read(foreground);
+    if (foreground) say("");
     try {
       const data = await snapshot(p);
       if (seq.current === n) {
         set(data.items);
-        say(
-          data.warnings
-            ? "Some backup records need a review in the web app."
-            : "",
-        );
+        if (data.warnings)
+          warn("Some backup records need a review in the web app.");
       }
+      return !data.warnings && seq.current === n;
     } catch (err) {
       if (
         seq.current === n &&
         err instanceof Error &&
         /unsafe|index|Changed media/i.test(err.message)
       ) {
-        say(
+        warn(
           "Telegram channel or backup index changed. Check the owner, channel privacy and backup index before retrying.",
         );
-        return;
+        return false;
       }
       if (seq.current === n)
-        say(
+        warn(
           "Cannot read Telegram. Check your connection and private channel, then tap refresh.",
         );
+      return false;
+    } finally {
+      if (seq.current === n) read(false);
     }
   }
   useEffect(() => {
@@ -407,12 +475,18 @@ function App() {
     }
   }
   function choose(provider?: Provider) {
+    ++seq.current;
+    warn("");
+    read(false);
+    say("");
+    history.current = [];
+    restoreScroll.current = 0;
+    setTab(4);
     select(provider);
     setup("");
     if (provider) {
       localStorage.telegramPreferred = "yes";
       sessionStorage.channelKey = provider.key;
-      go(4);
     } else {
       localStorage.removeItem("telegramPreferred");
       sessionStorage.removeItem("channelKey");
@@ -521,6 +595,7 @@ function App() {
         status(updated);
       }
       localStorage.setItem(wifiKey, String(wifi));
+      say(wifi ? "Wi-Fi only enabled." : "Mobile data allowed for backups.");
       reload();
     } catch {
       say("Could not save network settings. Please retry.");
@@ -537,6 +612,14 @@ function App() {
 
   return (
     <div className={"phone " + (ios ? "ios " : "") + (dark ? "dark" : "")}>
+      <Loading
+        active={
+          reading ||
+          savingWifi ||
+          (busy && !imports.running && tab !== 2 && tab !== 3)
+        }
+        label={reading ? "Loading library" : "Working"}
+      />
       <header>
         {p ? (
           <Navigation
@@ -549,14 +632,20 @@ function App() {
         ) : (
           "VaultWoven"
         )}
+        {p && history.current.length > 0 && (
+          <button className="round backButton" aria-label="Back" onClick={back}>
+            <ArrowLeft />
+          </button>
+        )}
         <span />
-        {p && tab >= 2 && tab !== 5 && (
+        {p && [2, 3, 4].includes(tab) && (
           <button
             className="round"
             aria-label="Refresh"
             onClick={() => {
-              say("Refreshing…");
-              void refresh();
+              void refresh().then((ok) => {
+                if (ok) say("Library updated.");
+              });
               reload();
             }}
           >
@@ -565,11 +654,11 @@ function App() {
         )}
         <ThemeButton dark={dark} theme={theme} />
       </header>
-      <main>
+      <main ref={main}>
         {(!p || tab === 2 || tab === 3) && (
           <h1>{p ? tabs[tab] : "Your channel"}</h1>
         )}
-        {notice && <p role="status">{notice}</p>}
+
         {!p ? (
           account
         ) : (
@@ -608,7 +697,7 @@ function App() {
                 upload={upload}
                 items={items}
                 provider={p}
-                loading={false}
+                loading={reading || !!readError}
               />
             )}
             <input
@@ -731,4 +820,8 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <Feedback native>
+    <App />
+  </Feedback>,
+);

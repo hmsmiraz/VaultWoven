@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { Loading, useNotice } from "./feedback";
+import { useState, useEffect } from "react";
 import {
   CloudUpload,
   HardDrive,
   ShieldCheck,
   QrCode,
   Smartphone,
-  LoaderCircle,
 } from "lucide-react";
 import "./sign-in.css";
 
@@ -63,6 +63,8 @@ export default function SignIn({
   const [scan, showScan] = useState(false);
   const [number, change] = useState("");
 
+  const [, notify] = useNotice(true);
+  useEffect(() => notify(message), [message, notify]);
   const phone = step === "phone";
   const scanning = phone && scan;
   const normalized = number.replace(/[\s()-]/g, "");
@@ -73,13 +75,13 @@ export default function SignIn({
   }
   if (step === "checking")
     return (
-      <main className="signin-loading" role="status">
-        <img src="/icon.svg" width="44" height="44" alt="" />
-        Opening VaultWoven...
+      <main className="signin-loading">
+        <Loading immediate />
       </main>
     );
   return (
     <main className="signin">
+      <Loading active={busy && !qr} label="Connecting to Telegram" />
       <div className="signin-left">
         <div className="signin-logo">
           <img src="/icon.svg" width="38" height="38" alt="" />
@@ -215,12 +217,6 @@ export default function SignIn({
               )}
             </form>
           )}
-          {busy && !qr && (
-            <p role="status">
-              <LoaderCircle size={17} /> Connecting to Telegram…
-            </p>
-          )}
-          {message && <p role="alert">{message}</p>}
         </div>
         <div className="signin-foot">
           VaultWoven is independent and not affiliated with Telegram.{" "}

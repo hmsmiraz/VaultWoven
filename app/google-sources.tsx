@@ -1,3 +1,4 @@
+import { useNotice } from "./feedback";
 import { useState, useEffect } from "react";
 
 const valid = (s: string) =>
@@ -18,7 +19,8 @@ export default function GoogleSources({
   const [accounts, set] = useState<string[]>([]);
   const [current, choose] = useState("");
   const [email, input] = useState("");
-  const [warning, warn] = useState("");
+  const [, warn] = useNotice(true);
+  const [, confirmSave] = useNotice();
   useEffect(() => {
     try {
       const list: unknown = JSON.parse(localStorage.getItem(key) || "[]");
@@ -34,6 +36,7 @@ export default function GoogleSources({
     try {
       localStorage.setItem(key, JSON.stringify(next));
       warn("");
+      confirmSave("Google account shortcuts updated.");
     } catch {
       warn("Browser storage unavailable. Changes apply to this session only.");
     }
@@ -97,7 +100,7 @@ export default function GoogleSources({
           <button disabled={disabled}>Save shortcut</button>
         </form>
       </details>
-      {warning && <p role="alert">{warning}</p>}
+
       {!!accounts.length && (
         <>
           <select

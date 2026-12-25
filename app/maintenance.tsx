@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useNotice } from "./feedback";
+import { useEffect, useState } from "react";
 import { forget, pathOf } from "./engine";
 import type { Provider, Item } from "./storage";
 import { type Audit, type Finding, trail, scanHealth, repair } from "./health";
@@ -31,7 +32,7 @@ export default function Maintenance({
 }) {
   const [audit, history] = useState<Audit[]>([]),
     [issues, report] = useState<Finding[]>([]),
-    [msg, say] = useState(""),
+    [, say] = useNotice(),
     [due, setDue] = useState(false),
     [remind, toggle] = useState(true);
   const key = p.key + "/private";
@@ -130,7 +131,7 @@ export default function Maintenance({
       <button disabled={busy} onClick={() => check()}>
         Check all backups
       </button>
-      <p role="status">{msg}</p>
+
       {issues.map(({ row, reason }) => (
         <article key={row.id}>
           <span>

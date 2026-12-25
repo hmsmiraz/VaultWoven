@@ -1,3 +1,4 @@
+import { useNotice } from "./feedback";
 import { UploadCloud } from "lucide-react";
 import { useRef, useState } from "react";
 import { fmt } from "./queue";
@@ -17,7 +18,7 @@ export default function FileDrop({
   const [files, select] = useState<File[]>([]);
   const [dragging, drag] = useState(false);
   const [sending, send] = useState(false);
-  const [message, say] = useState("");
+  const [, say] = useNotice();
   const settings = page === "Settings";
   if (!settings && page !== "Transfers") return null;
   const busy = disabled || sending;
@@ -37,7 +38,6 @@ export default function FileDrop({
       const task = await add(files);
       if (task) {
         select([]);
-        say("Check the backup queue below for results.");
       } else say("Could not queue files. Review Transfers before retrying.");
     } finally {
       send(false);
@@ -115,7 +115,6 @@ export default function FileDrop({
             ? "Continue to Transfers"
             : "Upload"}
       </button>
-      <p role="status">{message}</p>
     </div>
   );
 }

@@ -100,10 +100,49 @@ try {
   }
   await button("Switch to light mode").click();
   await button("Switch to dark mode").click();
+  const systemBack = () =>
+    page.evaluate(() =>
+      window.dispatchEvent(new Event("vaultwoven:back", { cancelable: true })),
+    );
+  await page.locator(".overview").waitFor();
+  assert.equal(await systemBack(), true);
+  await button("Open menu").click();
+  assert.equal(await systemBack(), false);
+  await page.locator("#mainMenu").waitFor({ state: "hidden" });
+  await visit("Settings");
+  const main = page.locator("main");
+  await button("Gallery permissions").scrollIntoViewIfNeeded();
+  const scroll = await main.evaluate((el) => el.scrollTop);
+  await button("Gallery permissions").click();
+  await button("Choose photos and videos").waitFor();
+  assert.equal(await systemBack(), false);
+  await button("Gallery permissions").waitFor();
+  assert.equal(await main.evaluate((el) => el.scrollTop), scroll);
+  await button("Back").click();
+  await page.locator(".overview").waitFor();
+  assert.equal(await systemBack(), true);
   await visit("Backup");
   assert(await button("Enable automatic backup").isDisabled());
   await button("Choose photos and videos").click();
+  const allAlbums = page.getByRole("checkbox", {
+    name: /All accessible albums/,
+  });
+  await allAlbums.check();
+  await allAlbums.focus();
+  assert(
+    await allAlbums.evaluate((input) => {
+      const row = input.closest("label");
+      const next = row.nextElementSibling;
+      return (
+        getComputedStyle(row).outlineStyle === "none" &&
+        getComputedStyle(input).outlineStyle === "none" &&
+        row.getBoundingClientRect().bottom < next.getBoundingClientRect().top &&
+        row.scrollWidth <= row.clientWidth
+      );
+    }),
+  );
   await page.getByRole("checkbox", { name: /Camera/ }).check();
+  assert.equal(await allAlbums.isChecked(), false);
   await button("Enable automatic backup").click();
   await button("Pause").waitFor();
   if (platform === "ios") await page.waitForFunction(() => window.checks > 0);
@@ -154,6 +193,19 @@ try {
   await page.waitForFunction(
     async () => (await window.testPhone.status()).wifi === false,
   );
+  const toast = page
+    .locator(".vwToast")
+    .filter({ hasText: "Mobile data allowed" });
+  await toast.waitFor();
+  assert(
+    await toast.evaluate(
+      (el) =>
+        el.getBoundingClientRect().bottom <
+        document.querySelector(".support").getBoundingClientRect().top,
+    ),
+  );
+  await toast.getByRole("button").click();
+  await toast.waitFor({ state: "hidden" });
   await wifi.check();
   await page.waitForFunction(
     async () => (await window.testPhone.status()).wifi === true,
@@ -303,6 +355,14 @@ try {
   const chooser = page.waitForEvent("filechooser");
   await button("Add photos").click();
   await (await chooser).setFiles([]);
+  await button("Filters").click();
+  assert.equal(await systemBack(), false);
+  await page
+    .locator('.galleryTools [aria-label="Filters"][aria-expanded="false"]')
+    .waitFor();
+  await button("Select").click();
+  await button("Back").click();
+  await button("Select").waitFor();
   await button("List view").click();
   await page.locator(".gallery.rows").waitFor();
   await button("Grid view").click();

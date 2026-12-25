@@ -524,3 +524,25 @@ nav a:focus-visible,
 .googleSources button {
   justify-self: start;
 }
+
+.transferSummary,
+.transferSummary label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.transferSummary {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 16px 0 10px;
+}
+.transferSummary label {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  font: 600 14px system-ui;
+}
+.transferSummary label:has(select:focus-visible) {
+  outline: none;
+}

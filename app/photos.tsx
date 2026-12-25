@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from "react";
+﻿import { useNotice } from "./feedback";
+import { useEffect, useRef, useState } from "react";
 import GoogleSources from "./google-sources";
 import type { Provider } from "./storage";
 import { fmt } from "./queue";
@@ -44,9 +45,9 @@ export default function Photos({
 }) {
   const [pending, schedule] = useState(false);
   const [queue, setQueue] = useState<Progress>(),
-    [message, say] = useState(""),
     [link, show] = useState(""),
     [error, fail] = useState(false);
+  const [message, say] = useNotice(error);
   const [active, setActive] = useState(""),
     [paused, pause] = useState(false);
   const [google, setGoogle] = useState("Consent needed"),
@@ -560,7 +561,7 @@ export default function Photos({
             </button>
           )
         )}
-        {message && <p role={error ? "alert" : "status"}>{message}</p>}
+
         {results.length > 0 && (
           <details>
             <summary>Import report ({results.length})</summary>

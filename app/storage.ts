@@ -33,6 +33,7 @@ export interface Provider {
   deletePhotos?(items: Item[], previewOnly?: boolean): Promise<void>;
   list(): Promise<Item[]>;
   save(file: File, item: Item): Promise<void>;
+  thumbnail?(item: Item): Promise<Blob | undefined>;
   stream?(item: Item): AsyncIterable<Uint8Array>;
   read(item: Item): Promise<Blob>;
 }

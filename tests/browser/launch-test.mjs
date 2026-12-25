@@ -174,6 +174,21 @@ try {
         await page.locator(".connections:visible").count(),
         label === "Settings" ? 1 : 0,
       );
+      if (label === "Transfers") {
+        const jobs = page.getByRole("combobox", { name: "Parallel jobs" });
+        assert.equal(
+          await jobs.evaluate((el) => getComputedStyle(el).borderRadius),
+          "11px",
+        );
+        for (const value of ["3", "2", "1"]) {
+          await jobs.selectOption(value);
+          assert.equal(await jobs.inputValue(), value);
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("vw-workers")),
+            value,
+          );
+        }
+      }
       if (label === "Overview") {
         assert.equal(await page.locator(".metrics > div").count(), 4);
         await page
