@@ -1,0 +1,526 @@
+.workspace.dark.workspace,
+.phone.dark.phone {
+  --paper: #191924;
+  --edge: #2d2d3d;
+  --muted: #b6b6ca;
+  background: #0e0e16;
+  color: #f5f5ff;
+}
+.dark:is(.workspace, .phone) > header {
+  background: #101019;
+}
+.dark .mainMenu.mainMenu {
+  background: #13131f;
+}
+.dark .mainMenu nav a[aria-current] {
+  background: #302550;
+  color: #d2bbff;
+  box-shadow: inset 0 0 0 1px #48336d;
+}
+.mainMenu nav a:not([aria-current]),
+.ovHelp {
+  color: var(--muted);
+  font-weight: 500;
+}
+.mainMenu nav a:nth-child(5) {
+  margin-top: 30px;
+  position: relative;
+}
+.mainMenu nav a:nth-child(5):before {
+  content: "";
+  position: absolute;
+  top: -18px;
+  inset-inline: 8px;
+  border-top: 1px solid var(--edge);
+}
+.workspace .mainMenu.docked > div {
+  display: flex;
+  flex-direction: column;
+  padding-top: 89px;
+}
+.workspace .mainMenu.docked nav {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  border: 0;
+  padding-bottom: 6px;
+}
+.docked nav a:last-child {
+  margin-top: auto;
+}
+.ovHelp,
+.workspace header button.ovAccount {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+  min-height: 48px;
+  text-decoration: none;
+}
+.workspace header button.ovAccount {
+  margin-top: 16px;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  padding: 20px 10px 6px;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.ovAccount b {
+  background: #ccbaff;
+  color: #26184e;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+}
+.ovAccount span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ovAccount small {
+  display: block;
+  letter-spacing: 0;
+  font: 400 13px system-ui;
+  color: var(--muted);
+  margin-top: 4px;
+}
+:is(.workspace, .phone) header button:is(.ovSearch, .ovBell) {
+  background: none;
+  color: var(--muted);
+  width: 40px;
+  padding: 0;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: none;
+}
+.workspace header button.ovBell {
+  order: 8;
+}
+.ovSearch :is(span, kbd) {
+  display: none;
+}
+.phone header button.ovSearch {
+  order: 1;
+}
+.phone header button.themeButton {
+  order: 2;
+}
+@media (min-width: 901px) {
+  .workspace.workspace {
+    --rail: clamp(235px, 17.7vw, 274px);
+  }
+  .workspace.workspace > header {
+    min-height: 78px;
+    padding-inline: 3%;
+    gap: 12px;
+  }
+  .workspace header button.menuTrigger {
+    position: static;
+    color: var(--muted);
+  }
+  .workspace header button.homeLogo {
+    position: fixed;
+    top: 16px;
+    left: 22px;
+    transform: none;
+    z-index: 3;
+    font-size: 21px;
+    letter-spacing: -1px;
+  }
+  .workspace:has(.docked[inert]) header button.homeLogo {
+    position: static;
+    font-size: 16px;
+  }
+  .workspace header button.ovSearch {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    border: 1px solid var(--edge);
+    background: var(--paper);
+    border-radius: 11px;
+    width: min(44vw, 488px);
+    min-width: 180px;
+    padding: 0 12px;
+    font: 400 14px system-ui;
+    text-align: left;
+  }
+  .ovSearch :is(span, kbd) {
+    display: block;
+  }
+  .ovSearch kbd {
+    font: 500 12px system-ui;
+    border-radius: 6px;
+    background: #8885af20;
+    padding: 4px 7px;
+  }
+  .workspace header button.installApp {
+    background: transparent;
+    border: 1px solid var(--edge);
+    color: inherit;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 900px) {
+  .workspace .mainMenu.docked > div {
+    padding-top: 60px;
+  }
+  .ovHelp span,
+  .ovAccount span,
+  .ovAccount svg,
+  .workspace header button.ovBell {
+    display: none;
+  }
+  .workspace header button.ovAccount,
+  .ovHelp {
+    padding-inline: 0;
+    justify-content: center;
+  }
+}
+.overview h1,
+.overview h2 {
+  margin: 0;
+  letter-spacing: -0.055em;
+  line-height: 1.2;
+}
+.overview h1 {
+  font-size: 30px;
+}
+.overview h2 {
+  font-size: 21px;
+}
+.ovHeading,
+.ovHeading time,
+.ovActions,
+.ovImports,
+.overview .ovFile,
+.ovDialog .ovFile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ovHeading {
+  margin: 34px 0 18px;
+}
+.ovHeading:first-of-type {
+  margin: 0 0 26px;
+}
+.ovHeading :is(h1, h2) {
+  margin-right: auto;
+}
+.ovHeading time {
+  font-size: 14px;
+  color: var(--muted);
+  gap: 8px;
+}
+.ovHeading time svg,
+.ovActions svg {
+  width: 18px;
+  height: 18px;
+}
+.overview .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 27px;
+}
+.overview .metrics > div {
+  padding: 0;
+  background: none;
+  border: none;
+}
+.overview .metrics button,
+.overview .ovImports button {
+  position: relative;
+  background: var(--paper);
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  width: 100%;
+  text-align: left;
+  padding: 18px;
+  min-height: 122px;
+  font: 600 14px system-ui;
+}
+.overview .metrics button {
+  color: var(--muted);
+  background:
+    radial-gradient(
+      circle at bottom right,
+      var(--glow, #9544f51a),
+      transparent 65%
+    ),
+    var(--paper);
+}
+.metrics > div:nth-child(2) {
+  --glow: #568cff1a;
+}
+.metrics > div:nth-child(3) {
+  --glow: #ff80501a;
+}
+.metrics > div:nth-child(4) {
+  --glow: #23decb16;
+}
+.overview .metrics strong {
+  display: block;
+  font-size: clamp(22px, 2.2vw, 32px);
+  color: var(--vw-indigo);
+  margin-top: 6px;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.dark .overview .metrics strong {
+  color: #f5f5ff;
+}
+.overview .metrics svg {
+  vertical-align: middle;
+}
+.overview .metrics img {
+  position: absolute;
+  width: 24%;
+  max-width: 55px;
+  right: 6%;
+  bottom: 27%;
+  filter: drop-shadow(0 5px 12px var(--glow, #984fff44));
+}
+.overview .ovHero {
+  box-sizing: border-box;
+  min-height: 290px;
+  padding: 38px 4.4%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  background: linear-gradient(160deg, #251c3f, #120f20);
+  border: 1px solid #49376a;
+  border-radius: 20px;
+  margin-bottom: 36px;
+  color: white;
+}
+.ovHero h2 {
+  font-size: 27px;
+}
+.overview .ovHero p {
+  max-width: 235px;
+  line-height: 1.6;
+  color: #c9c4dd;
+  font-size: 16px;
+  margin: 12px 0 25px;
+}
+.overview .ovActions button,
+.ovDialog form button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: auto;
+  background: linear-gradient(#8050ef, #6632ce);
+  color: white;
+  border: 1px solid #a57eff;
+  border-radius: 10px;
+  padding: 0 18px;
+  min-height: 45px;
+  font: 600 14px system-ui;
+}
+.ovHero .ovActions button + button {
+  background: #ffffff06;
+  border-color: #594b6e;
+}
+.overview .ovImports {
+  margin-top: 20px;
+  gap: 16px;
+}
+.overview .ovImports button {
+  flex: 1 1 245px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 92px;
+  font-size: 16px;
+  letter-spacing: -0.04em;
+  padding: 16px;
+}
+.ovImports img {
+  width: 34px;
+  border-radius: 8px;
+}
+.ovImports b {
+  margin-left: auto;
+  border-radius: 9px;
+  border: 1px solid var(--edge);
+  background: #9793c21a;
+  padding: 9px 12px;
+  font: 600 13px system-ui;
+  color: var(--muted);
+}
+.overview button:hover:not(:disabled),
+header .ovSearch:hover,
+.ovHelp:hover,
+.ovDialog button:hover {
+  filter: brightness(1.13);
+  box-shadow: inset 0 0 0 1px #a78bfa66;
+}
+.ovDialog.ovDialog {
+  width: min(470px, 85vw);
+  max-height: 70dvh;
+  box-sizing: border-box;
+  background: var(--paper);
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  padding: 20px;
+}
+.ovDialog::backdrop {
+  background: #08062199;
+}
+.ovDialog input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  color: inherit;
+}
+:is(.phone, .workspace) .ovDialog > button:first-child {
+  float: right;
+  background: none;
+  width: auto;
+  padding: 4px;
+  color: inherit;
+}
+:is(.overview, .ovDialog) button.ovFile {
+  background: var(--paper);
+  color: inherit;
+  width: 100%;
+  margin: 4px 0;
+  padding: 14px;
+  font: 500 14px system-ui;
+  justify-content: start;
+  text-align: left;
+}
+.ovFile span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1150px) {
+  .overview .metrics img {
+    bottom: 10%;
+    width: 32px;
+  }
+  .overview .metrics button {
+    padding: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .overview .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .overview .metrics button {
+    min-height: 94px;
+    font-size: 13px;
+    padding: 10px;
+  }
+  .overview .metrics strong {
+    font-size: 23px;
+  }
+  .overview h1 {
+    font-size: 26px;
+  }
+  .ovHeading:first-of-type {
+    margin-bottom: 20px;
+  }
+  .ovHeading time {
+    font-size: 12px;
+  }
+  .ovHeading time svg {
+    display: none;
+  }
+  .overview .ovHero {
+    padding: 178px 8px 25px;
+    align-items: center;
+    text-align: center;
+    margin-bottom: 26px;
+  }
+  .ovHero h2 {
+    font-size: 22px;
+  }
+  .overview .ovHero p {
+    font-size: 14px;
+    margin: 9px 0 18px;
+  }
+  .ovActions {
+    gap: 8px;
+    justify-content: center;
+  }
+  .overview .ovActions button {
+    padding: 0 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .overview .ovImports {
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .overview .ovImports button {
+    min-height: 70px;
+    font-size: 14px;
+    padding: 10px;
+  }
+}
+
+.ovHero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.ovHero img.ovArt {
+  position: absolute;
+  right: -8%;
+  width: 66%;
+  height: 94%;
+  top: 3%;
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(transparent, #000 12%, #000 84%, transparent);
+  z-index: -1;
+}
+.workspace .overview h1 {
+  margin: 0 auto 0 0;
+  font-size: 30px;
+}
+.workspace header button.homeLogo span {
+  font-size: 21px;
+}
+.workspace .overview .metrics strong {
+  font-weight: 600;
+}
+html:has(.workspace.dark) {
+  background: #0e0e16;
+}
+@media (max-width: 760px) {
+  .ovHero img.ovArt {
+    top: 5px;
+    height: 174px;
+    width: 122%;
+    right: -11%;
+  }
+  .workspace .overview h1 {
+    font-size: 26px;
+  }
+}
+
+.phone .overview .metrics button {
+  display: block;
+  text-align: left;
+}
+.phone .overview .metrics strong {
+  padding-right: 28px;
+}

@@ -1,14 +1,7 @@
 ﻿"use client";
 import { useEffect, useState, useRef } from "react";
 import { Install } from "./shell";
-import {
-  LayoutDashboard,
-  FolderOpen,
-  Images,
-  ArrowLeftRight,
-  Trash2,
-  Settings,
-} from "lucide-react";
+import { Navigation, Support, ThemeButton } from "./navigation";
 import FileDrop from "./file-drop";
 import Inbox from "./inbox";
 import Maintenance from "./maintenance";
@@ -20,18 +13,11 @@ import Photos from "./photos";
 import Account from "./account";
 import { record, type Item, type Provider } from "./storage";
 
-const icons = [
-  LayoutDashboard,
-  FolderOpen,
-  Images,
-  ArrowLeftRight,
-  Trash2,
-  Settings,
-];
 const pages = [
   "Overview",
   "Library",
   "Photos",
+  "Favorites",
   "Transfers",
   "Trash",
   "Settings",
@@ -114,18 +100,7 @@ export default function Home() {
       window.removeEventListener("focus", sync);
     };
   }, [provider]);
-  useEffect(() => {
-    window.scrollTo(0, 0);
-    const active = document.querySelector("nav [aria-current]");
-    const nav = active?.parentElement;
-    if (!nav || !active) return;
-    const reveal = () =>
-      active.scrollIntoView({ block: "nearest", inline: "center" });
-    reveal();
-    const observer = new ResizeObserver(reveal);
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, [page]);
+
   const queue = useQueue(provider, () => refresh(false));
   function select(p?: Provider) {
     ++reads.current;
@@ -286,51 +261,35 @@ export default function Home() {
         Skip to content
       </a>
       <header>
-        <img src="/icon.svg" width="40" alt="" />
-        <strong className="wordmark">VaultWoven</strong>
-        <strong className="context">{page}</strong>
+        <Navigation
+          items={items}
+          account={provider?.accountName}
+          download={transfer}
+          page={page}
+        />
         <span />
         <Install />
-        <button
-          onClick={() => {
-            localStorage.theme = dark ? "light" : "dark";
-            theme(!dark);
-          }}
-        >
-          {dark ? "☀ Light" : "☾ Dark"}
-        </button>
+        <ThemeButton dark={dark} theme={theme} />
       </header>
-      <nav aria-label="Main">
-        <div className="brand">
-          <img src="/icon.svg" width="36" height="36" alt="" />
-          VaultWoven
-        </div>
-        {pages.map((p, n) => {
-          const Icon = icons[n];
-          return (
-            <a
-              key={p}
-              href={"#" + p.replace(" ", "-")}
-              aria-current={page === p ? "page" : undefined}
-            >
-              <Icon size={19} aria-hidden="true" />
-              {p}
-            </a>
-          );
-        })}
-      </nav>
+
       <main id="workspace" tabIndex={-1}>
-        {page !== "Overview" && (
-          <>
-            <small>
-              ● &nbsp;
-              {provider ? "TELEGRAM CLOUD" : "SETUP"}
-            </small>
-            <h1>{page === "Library" ? "Your library" : page}</h1>
-          </>
-        )}
+        {page !== "Overview" &&
+          !(
+            provider &&
+            ["Library", "Photos", "Favorites", "Trash"].includes(page)
+          ) && (
+            <>
+              <small>
+                ● &nbsp;
+                {provider ? "TELEGRAM CLOUD" : "SETUP"}
+              </small>
+              <h1>{page === "Library" ? "Your library" : page}</h1>
+            </>
+          )}
         {!provider &&
-          ["Library", "Photos", "Transfers", "Trash"].includes(page) && (
+          ["Library", "Photos", "Favorites", "Transfers", "Trash"].includes(
+            page,
+          ) && (
             <p>
               Open <a href="#Settings">account settings</a> to connect Telegram.
             </p>
@@ -389,6 +348,20 @@ export default function Home() {
         )}
         {page === "Overview" && (
           <Overview
+            disabled={busy || queue.running}
+            download={transfer}
+            upload={(files, folder) => {
+              if (
+                confirm(
+                  "Upload " +
+                    files.length +
+                    " file(s) to your private Telegram channel?",
+                )
+              ) {
+                location.hash = "Transfers";
+                void queue.add(files, "File picker", folder);
+              }
+            }}
             items={items}
             provider={provider}
             loading={refreshing || !!warning}
@@ -442,20 +415,21 @@ export default function Home() {
         {["Photos", "Library", "Trash", "Transfers"].includes(page) && (
           <p role="status">{msg}</p>
         )}
-        {provider && ["Library", "Photos", "Trash"].includes(page) && (
-          <Browse
-            key={"browse:" + page + ":" + provider.key}
-            p={provider}
-            page={page}
-            items={items}
-            refresh={refresh}
-            lock={lock}
-            busy={busy || queue.running}
-            download={transfer}
-            remove={removePhotos}
-            preview={removePreview}
-          />
-        )}
+        {provider &&
+          ["Library", "Photos", "Favorites", "Trash"].includes(page) && (
+            <Browse
+              key={"browse:" + page + ":" + provider.key}
+              p={provider}
+              page={page}
+              items={items}
+              refresh={refresh}
+              lock={lock}
+              busy={busy || queue.running}
+              download={transfer}
+              remove={removePhotos}
+              preview={removePreview}
+            />
+          )}
         {page === "Transfers" && provider && (
           <fieldset className="transfer-queue" disabled={busy}>
             {queue.transfers}
@@ -489,13 +463,8 @@ export default function Home() {
             ))}
           </>
         )}
-        {page !== "Overview" && (
-          <footer>
-            <a href="/privacy">Privacy</a> · <a href="/help">Help</a> ·{" "}
-            <a href="/status">Service status</a>
-          </footer>
-        )}
       </main>
+      {page === "Settings" && <Support />}
     </div>
   );
 }

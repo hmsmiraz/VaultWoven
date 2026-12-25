@@ -3,14 +3,8 @@ import { useQueue } from "../app/queue";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import {
-  Images,
-  Folder,
-  CloudUpload,
-  Settings,
   RefreshCw,
-  ArrowDownToLine,
   Check,
-  Plus,
   ChevronRight,
   CloudCheck,
   ShieldCheck,
@@ -19,15 +13,9 @@ import {
 import "../app/style.css";
 import "../app/workspace.css";
 import Account from "../app/account";
-import Tile from "../app/gallery";
-import {
-  locked,
-  purgePhotos,
-  latest,
-  snapshot,
-  bytes,
-  pathOf,
-} from "../app/engine";
+import Browse, { Overview } from "../app/browse";
+import { Navigation, Support, ThemeButton } from "../app/navigation";
+import { locked, purgePhotos, snapshot, bytes, pathOf } from "../app/engine";
 import type { Item, Provider } from "../app/storage";
 import {
   ios,
@@ -37,8 +25,15 @@ import {
   type Status,
 } from "./worker";
 import "./phone.css";
-const tabs = ["Photos", "Files", "Backup", "Settings"];
-const icons = [Images, Folder, CloudUpload, Settings];
+const tabs = [
+  "Photos",
+  "Library",
+  "Backup",
+  "Settings",
+  "Overview",
+  "Trash",
+  "Favorites",
+];
 const defaults = {
   enabled: false,
   albums: [],
@@ -247,17 +242,17 @@ function Backup({
 function App() {
   const [p, select] = useState<Provider>(),
     [pending, setup] = useState(""),
-    [tab, go] = useState(0);
+    [tab, go] = useState(4);
   const [items, set] = useState<Item[]>([]),
     [state, status] = useState<Status>(),
     [notice, say] = useState(""),
     [busy, lock] = useState(false);
-  const [limit, more] = useState(36),
-    [term, search] = useState("");
+
   const [dark, theme] = useState(localStorage.theme !== "light");
   useEffect(() => {
     void phone.appearance({ dark: !p || dark }).catch(() => {});
   }, [dark, p]);
+  const manual = useRef<HTMLInputElement>(null);
   const [savingWifi, setSavingWifi] = useState(false);
   const wifiKey = "wifiOnly." + p?.key;
   function onlyWifi(current?: Status) {
@@ -299,7 +294,7 @@ function App() {
     try {
       const data = await snapshot(p);
       if (seq.current === n) {
-        set(latest(data.items));
+        set(data.items);
         say(
           data.warnings
             ? "Some backup records need a review in the web app."
@@ -342,21 +337,44 @@ function App() {
       document.removeEventListener("visibilitychange", resume);
     };
   }, [p]);
-  const [picking, pick] = useState(false),
-    [ids, mark] = useState<string[]>([]);
-  function resetSelection() {
-    mark([]);
-    pick(false);
+
+  async function upload(files: File[], folder = "") {
+    if (!p || busy || imports.running || !files.length) return;
+    if (
+      !confirm(
+        "Back up " +
+          files.length +
+          " selected file(s) to " +
+          p.accountName +
+          "'s private Telegram channel?",
+      )
+    )
+      return;
+    lock(true);
+    let done = 0;
+    try {
+      for (const file of files) {
+        const blocked = await network();
+        if (blocked) {
+          say(blocked + ". Select the remaining files again when connected.");
+          return;
+        }
+        say("Backing up " + (done + 1) + " of " + files.length);
+        await imports.importFile(file, folder + file.name, "File picker");
+        done++;
+      }
+      say(done + " files checked and backed up.");
+    } catch {
+      say(
+        done +
+          " verified. Check storage and Telegram, then select the remaining files again.",
+      );
+    } finally {
+      lock(false);
+    }
   }
-  useEffect(() => {
-    resetSelection();
-  }, [tab, term, p?.key]);
-  function toggle(id: string) {
-    mark((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  }
-  async function remove(selected: Item[]) {
+  async function remove(ids: number[]) {
+    const selected = items.filter((i) => i.remote && ids.includes(i.remote));
     if (!p || busy || !selected.length || selected.length !== ids.length)
       return;
     if (
@@ -375,8 +393,8 @@ function App() {
     say("Deleting from Telegram...");
     try {
       await locked(p, () => purgePhotos(p, selected));
-      resetSelection();
-      set((prev) => prev.filter((i) => !ids.includes(i.id)));
+
+      set((prev) => prev.filter((i) => !ids.includes(i.remote!)));
       await refresh();
       say("Deleted " + selected.length + " from Telegram.");
     } catch {
@@ -394,41 +412,44 @@ function App() {
     if (provider) {
       localStorage.telegramPreferred = "yes";
       sessionStorage.channelKey = provider.key;
-      go(0);
+      go(4);
     } else {
       localStorage.removeItem("telegramPreferred");
       sessionStorage.removeItem("channelKey");
     }
   }
+  async function write(name: string, parts: AsyncIterable<Uint8Array>) {
+    let written = 0;
+    let pending: string | undefined;
+    for await (const piece of parts) {
+      for (let x = 0; x < piece.length; x += 393216) {
+        if (pending !== undefined)
+          await phone.save({
+            name,
+            data: pending,
+            first: written++ === 0,
+            last: false,
+          });
+        let str = "";
+        for (let o = x; o < Math.min(x + 393216, piece.length); o += 8192)
+          str += String.fromCharCode(...piece.subarray(o, o + 8192));
+        pending = btoa(str);
+      }
+    }
+    if (!pending) throw Error();
+    await phone.save({
+      name,
+      data: pending,
+      first: written === 0,
+      last: true,
+    });
+  }
   async function save(i: Item) {
     if (!p || busy) return;
     lock(true);
-    say("Saving file…");
+    say("Saving file...");
     try {
-      let written = 0;
-      let pending: string | undefined;
-      for await (const piece of bytes(p, i)) {
-        for (let x = 0; x < piece.length; x += 393216) {
-          if (pending !== undefined)
-            await phone.save({
-              name: i.name,
-              data: pending,
-              first: written++ === 0,
-              last: false,
-            });
-          let str = "";
-          for (let o = x; o < Math.min(x + 393216, piece.length); o += 8192)
-            str += String.fromCharCode(...piece.subarray(o, o + 8192));
-          pending = btoa(str);
-        }
-      }
-      if (!pending) throw Error();
-      await phone.save({
-        name: i.name,
-        data: pending,
-        first: written === 0,
-        last: true,
-      });
+      await write(i.name, bytes(p, i));
       say(ios ? "Saved to Files." : "Saved to Downloads.");
     } catch {
       say(
@@ -440,9 +461,7 @@ function App() {
       lock(false);
     }
   }
-  useEffect(() => {
-    document.querySelector("main")?.scrollTo(0, 0);
-  }, [tab]);
+
   if (!p && !pending)
     return (
       <div
@@ -515,20 +534,23 @@ function App() {
       : state
         ? { ...state, ...defaults, done: 0, total: 0, status: "Off" }
         : undefined;
-  const Summary = tab === 0 ? "button" : "div";
-  const rows = items.filter(
-    (i) =>
-      (tab === 1 || /^(image|video)\//.test(i.mime)) &&
-      (!tab || pathOf(i).toLowerCase().includes(term.toLowerCase())),
-  );
-  const selected = rows.filter((i) => ids.includes(i.id));
+
   return (
     <div className={"phone " + (ios ? "ios " : "") + (dark ? "dark" : "")}>
       <header>
-        <img alt="" width="30" src="/icon.svg" />
-        VaultWoven
+        {p ? (
+          <Navigation
+            items={items}
+            account={p.accountName}
+            download={save}
+            page={tabs[tab]}
+            go={(name) => go(tabs.indexOf(name))}
+          />
+        ) : (
+          "VaultWoven"
+        )}
         <span />
-        {p && (
+        {p && tab >= 2 && tab !== 5 && (
           <button
             className="round"
             aria-label="Refresh"
@@ -541,19 +563,19 @@ function App() {
             <RefreshCw />
           </button>
         )}
+        <ThemeButton dark={dark} theme={theme} />
       </header>
       <main>
-        <h1>{p ? tabs[tab] : "Your channel"}</h1>
+        {(!p || tab === 2 || tab === 3) && (
+          <h1>{p ? tabs[tab] : "Your channel"}</h1>
+        )}
         {notice && <p role="status">{notice}</p>}
         {!p ? (
           account
         ) : (
           <>
-            {info && (tab === 0 || tab === 2) && (
-              <Summary
-                className="summary"
-                onClick={tab === 0 ? () => go(2) : undefined}
-              >
+            {info && tab === 2 && (
+              <div className="summary">
                 <CloudCheck />
                 <div>
                   <strong>
@@ -576,131 +598,77 @@ function App() {
                     <progress max={info.total} value={info.done} />
                   )}
                 </div>
-                {tab === 0 && <ChevronRight />}
-              </Summary>
+              </div>
             )}
-            {tab < 2 && (
-              <>
-                {tab === 1 && (
-                  <input
-                    className="search"
-                    type="search"
-                    placeholder="Find a file or folder"
-                    aria-label="Search files"
-                    value={term}
-                    onChange={(e) => search(e.target.value)}
-                  />
-                )}
-                <div className="pickBar">
-                  <span>
-                    {picking
-                      ? selected.length + " selected"
-                      : rows.length + (tab ? " files" : " photos and videos")}
-                  </span>
-                  <button
-                    className="soft"
-                    disabled={busy || (!rows.length && !picking)}
-                    onClick={() => (picking ? resetSelection() : pick(true))}
-                  >
-                    {picking ? "Cancel" : "Select"}
-                  </button>
-                  {picking && (
-                    <>
-                      <button
-                        className="soft"
-                        disabled={busy}
-                        onClick={() =>
-                          mark(
-                            selected.length === rows.length
-                              ? []
-                              : rows.map((i) => i.id),
-                          )
-                        }
-                      >
-                        {selected.length === rows.length
-                          ? "Clear all"
-                          : "Select all"}
-                      </button>
-                      <button
-                        className="removePicked"
-                        disabled={
-                          busy ||
-                          !selected.length ||
-                          selected.length !== ids.length
-                        }
-                        onClick={() => remove(selected)}
-                      >
-                        Delete ({selected.length})
-                      </button>
-                    </>
-                  )}
-                </div>
-                {!rows.length && (
-                  <div className="empty">
-                    <Images />
-                    <h2>{term ? "No matching files" : "Nothing here yet"}</h2>
-                    <p>
-                      Back up an album or add media to your private Telegram
-                      channel.
-                    </p>
-                    <button onClick={() => go(2)}>
-                      <Plus /> Choose albums
-                    </button>
-                  </div>
-                )}
-                <div className={tab ? "files" : "tiles"}>
-                  {rows.slice(0, limit).map((i) =>
-                    tab ? (
-                      <button
-                        className="line"
-                        key={i.id}
-                        aria-pressed={picking ? ids.includes(i.id) : undefined}
-                        onClick={() => (picking ? toggle(i.id) : save(i))}
-                        disabled={busy}
-                      >
-                        {pathOf(i)}
-                        {picking ? (
-                          <span aria-hidden>
-                            {ids.includes(i.id) ? "\u2611" : "\u2610"}
-                          </span>
-                        ) : (
-                          <ArrowDownToLine />
-                        )}
-                      </button>
-                    ) : (
-                      <Tile key={i.id} provider={p} item={i}>
-                        {picking ? (
-                          <button
-                            className="pickTile"
-                            aria-label={"Select " + i.name}
-                            aria-pressed={ids.includes(i.id)}
-                            disabled={busy}
-                            onClick={() => toggle(i.id)}
-                          >
-                            <span>{ids.includes(i.id) && <Check />}</span>
-                          </button>
-                        ) : (
-                          <button
-                            aria-label={"Download " + i.name}
-                            disabled={busy}
-                            onClick={() => save(i)}
-                          >
-                            <ArrowDownToLine />
-                          </button>
-                        )}
-                      </Tile>
-                    ),
-                  )}
-                </div>
-                {rows.length > limit && (
-                  <button className="soft" onClick={() => more(limit + 36)}>
-                    Show more
-                  </button>
-                )}
-              </>
+            {tab === 4 && (
+              <Overview
+                go={(name) => go(tabs.indexOf(name))}
+                disabled={busy || imports.running}
+                download={save}
+                upload={upload}
+                items={items}
+                provider={p}
+                loading={false}
+              />
+            )}
+            <input
+              hidden
+              ref={manual}
+              type="file"
+              multiple
+              accept={tab === 0 ? "image/*,video/*" : undefined}
+              onChange={(event) => {
+                const files = Array.from(event.target.files || []);
+                event.target.value = "";
+                void upload(files);
+              }}
+            />
+            {(tab < 2 || tab >= 5) && (
+              <Browse
+                key={p.key + tab}
+                page={tabs[tab]}
+                items={items}
+                p={p}
+                refresh={refresh}
+                busy={busy || imports.running}
+                lock={lock}
+                download={save}
+                remove={remove}
+                add={() => manual.current?.click()}
+                saveZip={async (blob) => {
+                  async function* chunks() {
+                    for (let i = 0; i < blob.size; i += 393216)
+                      yield new Uint8Array(
+                        await blob.slice(i, i + 393216).arrayBuffer(),
+                      );
+                  }
+                  await write("VaultWoven.zip", chunks());
+                }}
+                preview={async (item) => {
+                  if (
+                    !p.deletePhotos ||
+                    !confirm(
+                      "Remove the separate preview and keep the original?",
+                    )
+                  )
+                    return;
+                  lock(true);
+                  try {
+                    await p.deletePhotos([item], true);
+                    await refresh();
+                  } catch {
+                    say("Preview removal failed. Refresh and try again.");
+                  } finally {
+                    lock(false);
+                  }
+                }}
+              />
             )}
             {tab === 3 && <div className="box">{account}</div>}
-            <div className="connections phoneImports" hidden={tab < 2}>
+            <div
+              className="connections phoneImports"
+              hidden={tab !== 2 && tab !== 3}
+            >
               {" "}
               <Photos
                 key={p.key}
@@ -744,18 +712,7 @@ function App() {
                       ? "Uploads wait for Wi-Fi."
                       : "Uploads can use mobile data. Data charges may apply."}
                   </p>
-                  <label>
-                    Dark theme
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      checked={dark}
-                      onChange={() => {
-                        localStorage.theme = dark ? "light" : "dark";
-                        theme(!dark);
-                      }}
-                    />
-                  </label>
+
                   <button className="line" onClick={() => go(2)}>
                     Gallery permissions <ChevronRight />
                   </button>
@@ -770,28 +727,7 @@ function App() {
           </>
         )}
       </main>
-      {p && (
-        <nav aria-label="Main">
-          {tabs.map((name, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={name}
-                aria-current={i === tab ? "page" : undefined}
-                onClick={() => {
-                  go(i);
-                  search("");
-                  more(36);
-                  window.scrollTo(0, 0);
-                }}
-              >
-                <Icon />
-                {name}
-              </button>
-            );
-          })}
-        </nav>
-      )}
+      {p && tab === 3 && <Support native />}
     </div>
   );
 }

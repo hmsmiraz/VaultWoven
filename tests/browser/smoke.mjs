@@ -1,3 +1,4 @@
+import { openMenu } from "./menu.mjs";
 import { fixture } from "./telegram-fixture.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -26,6 +27,7 @@ for (const channel of ["chrome", "msedge"]) {
         .locator("main input[type=file]:not([multiple])")
         .setInputFiles("public/icon.svg");
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await openMenu(page);
       await page.getByRole("link", { name: "Settings" }).click();
       await page.getByRole("button", { name: "Change account" }).waitFor();
       assert.equal(await page.getByPlaceholder("App API ID").count(), 0);
@@ -47,6 +49,7 @@ for (const channel of ["chrome", "msedge"]) {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
+      await openMenu(page);
       await page.getByRole("link", { name: "Transfers" }).click();
     }
     if (channel === "chrome") {
@@ -56,6 +59,7 @@ for (const channel of ["chrome", "msedge"]) {
       await page.getByText("Send to Telegram").click();
       await page.getByText(/Telegram confirmed/).waitFor();
     }
+    await openMenu(page);
     await page
       .getByRole("navigation")
       .getByRole("link", { name: "Library", exact: true })

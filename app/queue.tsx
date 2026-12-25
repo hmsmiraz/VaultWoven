@@ -274,13 +274,13 @@ export function useQueue(
       controls.current.forEach((c) => (c.stop = "Paused"));
     };
   }, [p]);
-  async function add(files: File[], origin = "File picker") {
+  async function add(files: File[], origin = "File picker", folder = "") {
     if (!p || !files.length || active.current) return;
     try {
       const tasks = await submit(
         files.map((file) => ({
           file,
-          path: file.webkitRelativePath || file.name,
+          path: folder + (file.webkitRelativePath || file.name),
         })),
         origin,
       );

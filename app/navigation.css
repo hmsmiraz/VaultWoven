@@ -1,0 +1,677 @@
+.workspace.workspace {
+  --rail: 220px;
+  padding-left: var(--rail);
+}
+.workspace.workspace > header,
+.phone.phone > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+}
+.phone.phone > main {
+  grid-row: 2;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.phone.phone {
+  --paper: var(--surface);
+  --edge: var(--border);
+}
+:is(.phone, .workspace) header :is(.menuTrigger, .homeLogo),
+.mainMenu .menuTitle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font-size: 17px;
+  font-weight: 750;
+  padding: 5px;
+  width: auto;
+  min-height: 42px;
+}
+:is(.phone, .workspace) header .menuTrigger,
+.mainMenu .menuTitle button {
+  width: 42px;
+  justify-content: center;
+  border-radius: 12px;
+}
+.mainMenu.mainMenu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(300px, 86vw);
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  box-sizing: border-box;
+  background: var(--paper);
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  box-shadow: 12px 0 60px #09062036;
+}
+.mainMenu::backdrop {
+  background: #07041988;
+  opacity: 1;
+}
+html:has(.mainMenu[open]) {
+  overflow: hidden;
+}
+html:has(.workspace) {
+  scrollbar-gutter: stable;
+}
+.mainMenu {
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mainMenu::backdrop {
+    animation: shadeIn 200ms ease-out;
+    transition: opacity 160ms ease;
+  }
+  .mainMenu[data-closing]::backdrop {
+    animation: none;
+    opacity: 0;
+  }
+  @keyframes shadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .homeLogo,
+  .menuTrigger,
+  .menuTitle button,
+  .mainMenu nav a,
+  .galleryTools button,
+  .tilebuttons > button {
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+}
+@media (hover: hover) {
+  .browse .galleryTools button:not(:disabled):hover,
+  .browse .tilebuttons > button:not(.danger):not(:disabled):hover {
+    background-color: #a78bfa30;
+  }
+}
+.mainMenu > div {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: calc(15px + env(safe-area-inset-top)) 16px 20px;
+}
+.menuTitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 0 16px 8px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 19px;
+  font-weight: 750;
+}
+.menuTitle button {
+  margin-left: auto;
+}
+.mainMenu nav {
+  display: grid;
+  gap: 6px;
+  padding: 18px 0;
+  margin: 0;
+  background: none;
+  border: 0;
+}
+.mainMenu nav a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  font: 600 15px system-ui;
+  text-decoration: none;
+  color: inherit;
+}
+.mainMenu nav a:not([aria-current]):hover,
+.homeLogo:hover,
+.menuTrigger:hover,
+.menuTitle button:hover {
+  background: #a78bfa25 !important;
+}
+.mainMenu nav a[aria-current] {
+  background: #6d28d9;
+  color: white;
+}
+.dark .mainMenu nav a[aria-current] {
+  background: #a78bfa;
+  color: #100e23;
+}
+.support.support {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(4px, 1vw, 18px);
+  background: var(--paper);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--edge);
+  margin: 0;
+  z-index: 5;
+}
+.support.support a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 6px;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: 10px;
+}
+.support.support a:hover {
+  background: #a78bfa20;
+  color: inherit;
+}
+.workspace > .support {
+  position: fixed;
+  inset: auto 0 0 var(--rail);
+}
+.workspace:has(> .support) > main {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+.phone > .support {
+  grid-row: 3;
+}
+.phone.phone > header {
+  position: relative;
+}
+:is(.workspace, .phone) header button.homeLogo {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 10px;
+}
+.phone.phone header button.homeLogo {
+  gap: 0;
+  padding: 5px;
+}
+.workspace.workspace > header {
+  box-sizing: border-box;
+  padding: 10px 24px;
+  min-height: 68px;
+}
+.workspace header button.menuTrigger {
+  position: fixed;
+  top: 13px;
+  left: 16px;
+  z-index: 2;
+}
+.workspace .mainMenu.docked > div {
+  padding-top: 68px;
+}
+.workspace .mainMenu.docked nav {
+  border-top: 1px solid var(--edge);
+}
+.workspace .docked[inert] {
+  transform: translateX(-100%);
+  visibility: hidden;
+}
+.workspace.workspace:has(.docked[inert]) {
+  padding-left: 0;
+}
+.workspace:has(.docked[inert]) > .support {
+  left: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace.workspace {
+    transition: padding-left 230ms ease;
+  }
+  .workspace .docked {
+    transition:
+      transform 230ms ease,
+      visibility 230ms;
+  }
+  .workspace > .support {
+    transition: left 230ms ease;
+  }
+}
+@media (max-width: 900px) {
+  .workspace.workspace {
+    --rail: 56px;
+  }
+  .workspace .mainMenu.docked > div {
+    padding-inline: 5px;
+  }
+  .workspace header button.menuTrigger {
+    left: 7px;
+  }
+  .workspace .mainMenu nav a span {
+    display: none;
+  }
+  .workspace .mainMenu nav a {
+    justify-content: center;
+    padding: 0;
+  }
+  .workspace.workspace > header {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 590px) {
+  .workspace header .homeLogo span,
+  .workspace header .installApp span {
+    display: none;
+  }
+  .workspace.workspace > header button.installApp {
+    padding: 6px;
+    width: 36px;
+  }
+  .support.support a {
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+}
+.galleryHead,
+.galleryHead > div,
+.galleryTools,
+.gallerySearch,
+.viewSwitch,
+.actionPanel,
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.galleryHead > div {
+  margin-right: auto;
+}
+.browse .galleryHead h1 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 38px);
+}
+.galleryHead > div span {
+  font-size: 13px;
+  color: var(--muted);
+  background: #a78bfa1f;
+  border-radius: 30px;
+  padding: 6px 12px;
+  flex: none;
+}
+.galleryTools,
+.actionPanel {
+  margin: 18px 0 12px;
+  border: 1px solid var(--edge);
+  padding: 12px;
+  background: var(--paper);
+  border-radius: 18px;
+}
+.browse
+  :is(.galleryHead, .galleryTools, .chips, .actionPanel, .galleryEmpty)
+  :is(button, select, input),
+.browse .gallerySearch,
+.browse label.gallerySort {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 13px;
+  background: var(--paper);
+  color: inherit;
+  font: 600 14px system-ui;
+  letter-spacing: normal;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  margin: 0;
+}
+.browse :is(.galleryHead, .galleryTools, .actionPanel, .chips) svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.browse
+  :is(.galleryHead, .galleryTools, .actionPanel, .chips)
+  button:is([aria-pressed="true"], [aria-expanded="true"]),
+.browse .gallerySearch:focus-within {
+  border-color: #a78bfa;
+  background: #a78bfa20;
+}
+.browse .galleryHead button.violetAction,
+.browse .actionPanel button.violetAction {
+  background: #6d28d9;
+  color: white;
+  border: 1px solid #9665ef;
+}
+.browse button.violetAction:hover:not(:disabled) {
+  background: #5721ad;
+}
+.browse .gallerySearch {
+  flex: 1 1 220px;
+  min-width: 0;
+  flex-wrap: nowrap;
+  color: var(--muted);
+}
+.browse .gallerySearch input[type="search"],
+.browse .gallerySearch button,
+.browse label.gallerySort select {
+  background: transparent;
+  border: none;
+  outline-offset: 1px;
+  padding: 0;
+  min-height: 40px;
+  color: inherit;
+}
+.browse .gallerySearch input[type="search"] {
+  flex: 1;
+  width: 0;
+  font-weight: 400;
+}
+.gallerySearch input::-webkit-search-cancel-button {
+  display: none;
+}
+.gallerySearch kbd {
+  border: 1px solid var(--edge);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.browse label.gallerySort {
+  position: relative;
+  padding-right: 6px;
+}
+.browse .gallerySort select option {
+  background: var(--paper);
+  color: inherit;
+}
+.browse .viewSwitch {
+  gap: 0;
+  flex-wrap: nowrap;
+}
+.browse .viewSwitch button {
+  border-radius: 10px 0 0 10px;
+  padding: 0;
+  width: 42px;
+}
+.browse .viewSwitch button + button {
+  border-radius: 0 10px 10px 0;
+}
+.browse .actionPanel label {
+  display: grid;
+  gap: 5px;
+  background: none;
+  padding: 0;
+  font: 600 13px system-ui;
+  width: auto;
+  color: inherit;
+  max-width: 100%;
+  min-width: 0;
+  justify-content: stretch;
+}
+.browse .actionPanel {
+  align-items: end;
+  margin-top: 10px;
+}
+.browse .actionPanel strong {
+  align-self: center;
+}
+.browse .actionPanel .danger {
+  color: #a21728;
+  background: #ffe4e6;
+}
+.browse .galleryEmpty {
+  text-align: center;
+  margin: 64px auto;
+  color: var(--muted);
+}
+.galleryEmpty svg {
+  width: 44px;
+  height: 44px;
+  color: #a78bfa;
+}
+.browse .galleryEmpty h2 {
+  margin: 14px 0 6px;
+  font-size: 20px;
+}
+.browse .galleryEmpty p {
+  margin: 0;
+}
+.browse .tilebuttons {
+  gap: 5px;
+  align-items: center;
+}
+.browse .tilebuttons > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px;
+  width: auto;
+  min-width: 36px;
+  border-radius: 10px;
+}
+.phone .gallery .tile {
+  aspect-ratio: auto;
+}
+.phone .gallery .tileinfo {
+  position: static;
+  padding: 9px;
+  display: block;
+}
+.phone .gallery .tileinfo :is(strong, small) {
+  display: block;
+  font-size: 12px;
+  color: inherit;
+}
+.phone .gallery .tilebuttons > button {
+  width: auto;
+  min-width: 34px;
+  padding: 6px;
+  min-height: 36px;
+  background: var(--wash);
+  color: inherit;
+  border-radius: 10px;
+}
+.phone .gallery .tilebuttons > button.danger {
+  color: #a21728;
+  background: #ffe4e6;
+}
+.phone .gallery.rows .tile {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+}
+.phone .gallery.rows .picture {
+  width: 82px;
+  align-self: center;
+}
+.phone .gallery:not(.rows) {
+  grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
+  gap: 10px;
+}
+.phone .gallery .tile input[type="checkbox"] {
+  z-index: 2;
+}
+.phone .overview-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 16px 0;
+}
+.phone .overview-metrics div {
+  padding: 14px;
+  background: var(--paper);
+  border-radius: 14px;
+}
+.phone .overview-metrics strong {
+  display: block;
+  margin-top: 6px;
+}
+@media (max-width: 840px) {
+  .browse .galleryTools .gallerySearch {
+    flex-basis: 100%;
+  }
+  .browse .galleryTools {
+    gap: 7px;
+  }
+  .galleryHead button span,
+  .gallerySearch kbd {
+    display: none;
+  }
+}
+@media (max-width: 590px) {
+  .browse .galleryTools {
+    padding: 8px;
+    justify-content: space-between;
+    gap: 4px 2px;
+  }
+  .browse .galleryTools > button,
+  .browse .viewSwitch button,
+  .browse label.gallerySort {
+    padding: 0;
+    width: 40px;
+    min-height: 42px;
+  }
+  .browse .galleryTools button span,
+  .galleryHead > div span {
+    display: none;
+  }
+  .browse label.gallerySort select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  .gallerySort:focus-within {
+    outline: 2px solid #a78bfa;
+  }
+  .browse .galleryHead {
+    gap: 6px;
+  }
+  .browse .galleryHead button {
+    padding: 0 9px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .browse .actionPanel label {
+    flex: 1 1 115px;
+  }
+  .workspace.workspace > header {
+    padding: 8px 10px;
+    gap: 3px;
+  }
+  .workspace.workspace > header button {
+    padding: 7px;
+    font-size: 13px;
+  }
+  .workspace.workspace > header .homeLogo {
+    font-size: 15px;
+  }
+}
+@media (max-width: 380px) {
+  .workspace.workspace > header .homeLogo {
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+.phone .browse .drawer button {
+  width: auto;
+  min-width: 44px;
+  display: inline-flex;
+  background: var(--wash);
+  color: var(--ink);
+  padding: 10px;
+  border-radius: 10px;
+  margin: 4px;
+}
+.phone .browse .drawer small {
+  display: block;
+}
+.phone .browse .drawer {
+  background: var(--paper);
+  color: inherit;
+  max-width: 92vw;
+}
+.browse .galleryHead > div span {
+  display: inline-flex;
+}
+@media (max-width: 590px) {
+  .browse .galleryHead > div {
+    display: grid;
+    gap: 2px;
+  }
+  .browse .galleryHead > div span {
+    font-size: 11px;
+    padding: 0;
+    background: none;
+  }
+}
+
+.workspace .mainMenu.docked {
+  width: var(--rail);
+  overflow-y: auto;
+  border-right: 1px solid var(--edge);
+  box-shadow: none;
+  font-size: 15px;
+}
+
+:is(.phone, .workspace) header button.themeButton {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+}
+@media (hover: hover) {
+  :is(.phone, .workspace) header button.themeButton:hover {
+    background: #a78bfa25;
+  }
+}
+@media (max-width: 360px) {
+  .phone.phone > header {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+}
+
+@media (max-width: 400px) {
+  .workspace .browse .galleryTools {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 5px;
+    gap: 5px 2px;
+  }
+  .workspace .browse .gallerySearch {
+    grid-column: 1/-1;
+  }
+  .workspace .browse .viewSwitch {
+    grid-column: span 2;
+  }
+  .workspace .browse .galleryTools > button,
+  .workspace .browse label.gallerySort {
+    width: 100%;
+  }
+  .workspace .browse .viewSwitch button {
+    width: 50%;
+  }
+  .workspace .browse .galleryHead button {
+    padding: 0 6px;
+    gap: 2px;
+  }
+  .workspace .browse .galleryHead h1 {
+    font-size: 23px;
+  }
+}

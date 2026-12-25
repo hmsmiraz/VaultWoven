@@ -1,3 +1,4 @@
+import { openMenu } from "./menu.mjs";
 import { fixture } from "./telegram-fixture.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -35,6 +36,7 @@ try {
   await p.getByPlaceholder(/Search files/).fill("sample-9999.txt");
   await p.getByText(/Saved originals · 1$/).waitFor();
   const download = p.waitForEvent("download");
+  await click("More actions");
   await click("Export filtered ZIP");
   const zip = new ZipReader(
     new Uint8ArrayReader(await readFile(await (await download).path())),
@@ -45,6 +47,7 @@ try {
   assert.equal(await entry.getData(new TextWriter()), "9999");
   await zip.close();
   console.log("10,000 rows, pagination, filtered ZIP checks passed");
+  await openMenu(p);
   await p
     .getByRole("navigation")
     .getByRole("link", { name: "Transfers", exact: true })
@@ -62,21 +65,26 @@ try {
     },
   ]);
   await click("Upload");
+  await openMenu(p);
   await p
     .getByRole("navigation")
     .getByRole("link", { name: "Library", exact: true })
     .click();
   await p.getByPlaceholder(/Search files/).fill(".bin");
   await p.getByText(/Saved originals · 2$/).waitFor();
+  await click("Select");
   await click("Select page");
   await click("Move to trash");
   await p.getByText(/Saved originals · 0$/).waitFor();
+  await openMenu(p);
   await p.getByRole("link", { name: "Trash" }).click();
   await p.getByText(/Trash · 2$/).waitFor();
+  await click("Select");
   await click("Select page");
   await click("Restore selected");
   await p.getByText(/Trash · 0$/).waitFor();
   await p.reload();
+  await openMenu(p);
   await p.getByRole("link", { name: "Library" }).click();
   await p.getByText(/Saved originals · 10002/).waitFor();
   console.log("Browser batch upload, trash, restore and reload passed");
@@ -92,6 +100,7 @@ try {
     await fresh.getByText(/Saved originals · 10002/).waitFor();
     await fresh.getByPlaceholder(/Search files/).fill(".bin");
     await fresh.getByText(/Saved originals · 2$/).waitFor();
+    await fresh.getByRole("button", { name: "More actions" }).click();
     await fresh.getByRole("button", { name: "Restore to folder" }).click();
     await fresh.getByText(/2 files verified/).waitFor();
     const contents = await fresh.evaluate(async () => {
@@ -119,11 +128,13 @@ try {
     window.showDirectoryPicker = async () => folder;
   });
   p.once("dialog", (d) => d.accept());
+  await openMenu(p);
   await p
     .getByRole("navigation")
     .getByRole("link", { name: "Transfers", exact: true })
     .click();
   await click("Add folder");
+  await openMenu(p);
   await p
     .getByRole("navigation")
     .getByRole("link", { name: "Library", exact: true })
@@ -142,6 +153,7 @@ try {
   });
   await p.reload();
   await p.getByPlaceholder(/Search files/).fill("demo/fixture");
+  await click("More actions");
   await click("Show versions");
   await p.getByText(/Saved originals · 2$/).waitFor();
   console.log("Read handle persisted and rescanned changes on reload.");

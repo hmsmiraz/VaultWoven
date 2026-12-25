@@ -91,8 +91,7 @@ input {
   opacity: 0;
   cursor: pointer;
 }
-label:focus-within,
-button:hover {
+label:has(input:focus-visible) {
   outline: 2px solid #7955dc;
 }
 h2 {
@@ -270,11 +269,7 @@ body > div:not(.dark):has(.connections:not([hidden])) {
   color: var(--accent);
   border-color: var(--accent);
 }
-.connections button:hover,
-.tg-dialog button:hover {
-  outline: 2px solid var(--vw-lavender);
-  outline-offset: 2px;
-}
+
 .connections [role="alert"] {
   color: #ce4734;
 }

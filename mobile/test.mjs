@@ -68,6 +68,9 @@ try {
         return {};
       },
       appearance: async () => {},
+      save: async (opts) => {
+        window.saved = opts.name;
+      },
       status: async () => ({ ...state }),
       access: async () => {
         state.access = "All";
@@ -90,7 +93,14 @@ try {
     if (file.path.endsWith(".js"))
       await page.addScriptTag({ content: file.text });
   const button = (name) => page.getByRole("button", { name, exact: true });
-  await button("Backup").click();
+  async function visit(name) {
+    await button("Open menu").click();
+    await page.getByRole("link", { name, exact: true }).click();
+    await page.locator("#mainMenu").waitFor({ state: "hidden" });
+  }
+  await button("Switch to light mode").click();
+  await button("Switch to dark mode").click();
+  await visit("Backup");
   assert(await button("Enable automatic backup").isDisabled());
   await button("Choose photos and videos").click();
   await page.getByRole("checkbox", { name: /Camera/ }).check();
@@ -138,7 +148,7 @@ try {
   );
   await page.evaluate(() => window.vwStart({ token: "other", key: "tg:-8" }));
   assert.equal(await page.evaluate(() => window.vwResult), "other:failed");
-  await button("Settings").click();
+  await visit("Settings");
   const wifi = page.getByRole("switch", { name: "Wi-Fi only" });
   await wifi.uncheck();
   await page.waitForFunction(
@@ -148,10 +158,10 @@ try {
   await page.waitForFunction(
     async () => (await window.testPhone.status()).wifi === true,
   );
-  await button("Backup").click();
+  await visit("Backup");
   await button("Pause").click();
   await button("Enable automatic backup").waitFor();
-  await button("Settings").click();
+  await visit("Settings");
   await page.getByText(/Save account shortcuts/).click();
   for (const email of ["personal@example.com", "work@example.com"]) {
     await page.getByLabel("Google account email").fill(email);
@@ -181,7 +191,7 @@ try {
         await page.evaluate(async () => (await window.channel.list()).length),
         1,
       );
-      await button("Settings").click();
+      await visit("Settings");
       await page.evaluate(() => {
         const list = window.channel.list;
         window.channel.list = async () => {
@@ -190,7 +200,7 @@ try {
         };
       });
       await page.getByRole("switch", { name: "Wi-Fi only" }).uncheck();
-      await button("Backup").click();
+      await visit("Backup");
       await button("Retry import").waitFor();
       for (const width of [320, 360, 412, 540]) {
         await page.setViewportSize({ width, height: 800 });
@@ -207,7 +217,7 @@ try {
     await page
       .getByText(id === "google-media" ? /2 uploaded/ : /1 uploaded/)
       .waitFor();
-    await button("Settings").click();
+    await visit("Settings");
   }
   assert.equal(
     await page.evaluate(async () => (await window.channel.list()).length),
@@ -215,9 +225,38 @@ try {
   );
   for (const width of [320, 360, 412, 800]) {
     await page.setViewportSize({ width, height: 760 });
-    for (const tab of ["Photos", "Files", "Settings", "Backup"]) {
-      await button(tab).click();
+    for (const tab of [
+      "Photos",
+      "Library",
+      "Settings",
+      "Backup",
+      "Trash",
+      "Overview",
+    ]) {
+      await visit(tab);
       await page.getByRole("heading", { name: tab, exact: true }).waitFor();
+      assert(
+        await page.evaluate((settings) => {
+          const logo = document.querySelector(".homeLogo"),
+            rect = logo.getBoundingClientRect();
+          const footer = document.querySelector(".support");
+          return (
+            !logo.innerText.trim() &&
+            Math.abs(rect.x + rect.width / 2 - innerWidth / 2) < 1 &&
+            !document.querySelector("#mainMenu").open &&
+            (settings
+              ? footer &&
+                footer.getBoundingClientRect().bottom === innerHeight &&
+                document.querySelector("main").getBoundingClientRect().bottom <=
+                  footer.getBoundingClientRect().top &&
+                [...footer.querySelectorAll("a")].every(
+                  (a) => getComputedStyle(a).textDecorationLine === "none",
+                )
+              : !footer)
+          );
+        }, tab === "Settings"),
+        "Centered home, closed menu and Settings footer at " + width,
+      );
       if (tab === "Settings")
         assert(
           await page.evaluate(() => {
@@ -244,18 +283,9 @@ try {
         );
       assert(
         await page.evaluate(() => {
-          const nav = document.querySelector("nav");
-          const buttons = [...nav.querySelectorAll("button")];
           const main = document.querySelector("main");
           return (
-            buttons.length === 4 &&
-            new Set(buttons.map((b) => b.offsetTop)).size === 1 &&
-            buttons.every(
-              (b) => b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth,
-            ) &&
-            nav.offsetHeight <= 80 &&
-            main.getBoundingClientRect().bottom <=
-              nav.getBoundingClientRect().top + 1 &&
+            document.querySelectorAll("nav a").length === 7 &&
             main.scrollWidth <= main.clientWidth &&
             document.documentElement.scrollWidth <= innerWidth
           );
@@ -264,24 +294,47 @@ try {
       );
     }
   }
-  await button("Photos").click();
+  await button("VaultWoven home").click();
+  assert.equal(await page.locator(".support a").count(), 0);
+  await visit("Settings");
+  assert.equal(await page.locator(".support a").count(), 3);
+  await visit("Photos");
+  assert.equal(await page.locator(".support").count(), 0);
+  const chooser = page.waitForEvent("filechooser");
+  await button("Add photos").click();
+  await (await chooser).setFiles([]);
+  await button("List view").click();
+  await page.locator(".gallery.rows").waitFor();
+  await button("Grid view").click();
+  await button("Filters").click();
+  await page.getByLabel("Type", { exact: true }).selectOption("Videos");
+  await page.getByText("No matching files.").waitFor();
+  await button("Clear filters").click();
+  await button("Done").click();
+  await button("More actions").click();
+  await button("Export filtered ZIP").click();
+  await page.waitForFunction(() => window.saved === "VaultWoven.zip");
+  await page.getByText(/files verified and exported/).waitFor();
+  await button("Show versions").click();
+  await button("Show latest").click();
+  await button("More actions").click();
   await button("Select").click();
-  await button("Select all").click();
-  await button("Delete (4)").waitFor();
-  await button("Clear all").click();
-  await button("Select one.jpg").click();
+  await button("Select page").click();
+  await button("Delete selected photos (4)").waitFor();
+  await button("Deselect all").click();
+  await page.getByLabel("Select one.jpg").check();
   page.once("dialog", (d) => d.dismiss());
-  await button("Delete (1)").click();
+  await button("Delete selected photos (1)").click();
   assert.equal(
     await page.evaluate(async () => (await window.channel.list()).length),
     4,
   );
-  await button("Files").click();
+  await visit("Library");
   await page.getByLabel("Search files").fill("two.jpg");
   await button("Select").click();
-  await button("Select all").click();
+  await button("Select page").click();
   page.once("dialog", (d) => d.accept());
-  await button("Delete (1)").click();
+  await button("Delete selected files (1)").click();
   await page.getByText("Deleted 1 from Telegram.").waitFor();
   assert.equal(
     await page.evaluate(async () => (await window.channel.list()).length),

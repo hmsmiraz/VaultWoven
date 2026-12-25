@@ -1,3 +1,4 @@
+import { openMenu } from "./menu.mjs";
 import { fixture } from "./telegram-fixture.mjs";
 import { chromium } from "playwright-core";
 import { createHash, randomUUID } from "node:crypto";
@@ -98,18 +99,21 @@ try {
     db.close();
   }, row);
   await page.reload();
+  await openMenu(page);
   await page.getByRole("link", { name: "Transfers", exact: true }).click();
   await page
     .getByText(/Complete/)
     .first()
     .waitFor();
   assert.equal(rows.size, 1);
+  await openMenu(page);
   await page.getByRole("link", { name: "Library", exact: true }).click();
   await page.getByRole("button", { name: "Details", exact: true }).click();
   await page.getByRole("dialog").waitFor();
   await scan("Details");
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await openMenu(page);
   await page
     .getByRole("navigation")
     .getByRole("link", { name: "Transfers", exact: true })
@@ -140,6 +144,12 @@ try {
     [1280, 900],
   ]) {
     await page.setViewportSize({ width, height });
+
+    const sidebar = page.locator(".docked");
+    await page.getByRole("button", { name: "Hide menu" }).click();
+    await sidebar.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await sidebar.waitFor();
     for (const label of [
       "Library",
       "Photos",
@@ -149,11 +159,17 @@ try {
       "Trash",
       "Overview",
     ]) {
+      await openMenu(page);
       await page
         .getByRole("navigation")
         .getByRole("link", { name: label, exact: true })
         .click();
       await page.waitForTimeout(150);
+      assert(await page.locator(".docked").isVisible());
+      assert.equal(
+        await page.locator(".support a").count(),
+        label === "Settings" ? 3 : 0,
+      );
       assert.equal(
         await page.locator(".connections:visible").count(),
         label === "Settings" ? 1 : 0,
@@ -168,6 +184,8 @@ try {
         await page.locator("#many").count(),
         ["Settings", "Transfers"].includes(label) ? 1 : 0,
       );
+      if (label === "Library")
+        await page.getByRole("button", { name: "Filters" }).click();
       if (label === "Library")
         await page
           .getByLabel("Group by", { exact: true })
@@ -186,10 +204,12 @@ try {
       if (width === 1280) await scan(label);
     }
   }
+  await openMenu(page);
   await page
     .getByRole("navigation")
     .getByRole("link", { name: "Library" })
     .click();
+  await openMenu(page);
   await page.locator('nav a[href="#Settings"]').click();
   await page.locator(".maintenance .due").waitFor();
   await page.locator(".drop").evaluate((el) => {
@@ -204,8 +224,9 @@ try {
   assert.match(await page.locator(".file-drop li").innerText(), /staged.txt/);
   assert.equal(rows.size, 1);
   await page.getByRole("button", { name: "Clear selection" }).click();
+  await openMenu(page);
   await page.locator('nav a[href="#Library"]').click();
-  await page.getByRole("button", { name: /Dark/ }).click();
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await scan("dark Library");
   for (const path of ["/help", "/privacy", "/status"]) {
     await page.goto(base + path);

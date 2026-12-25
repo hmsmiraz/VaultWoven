@@ -13,13 +13,14 @@ Bring phone albums, Google Photos exports, iCloud originals and documents togeth
 
 [Use cases](#when-to-use-vaultwoven) · [Install](#install) · [First backup](#your-first-backup) · [Automatic backup](#automatic-photo-backup) · [Photo imports](#import-google-and-apple-photos) · [Web guide](#web-workspace) · [Recover files](#recover-and-manage-files) · [Developer setup](#run-locally)
 
-## What's new in 1.0.2
+## What's new in 1.0.7
 
-- **Google imports start automatically on mobile.** Select downloaded photos, videos or a Google Takeout ZIP in **Settings**. VaultWoven opens **Backup** and starts uploading to your private Telegram channel. Keep the app open until verification finishes.
-- **Choose when to use mobile data.** Turn off **Settings > Wi-Fi only** to allow cellular uploads. With Wi-Fi only enabled, queued imports wait for Wi-Fi and resume when it returns.
-- **Recover an interrupted import.** If Telegram cannot read the channel, check your connection and channel privacy, then tap **Retry import**. The retry and skip buttons now have separate space on small screens.
+![VaultWoven Overview with storage cards, file upload and import shortcuts](SS/Overview.png)
 
-Already using the signed Android 1.0.1 release? [Download 1.0.2](#install-the-android-apk) and choose **Update** to keep your sign-in and preferences.
+- **Start from Overview.** Choose **Upload files** or **New folder**. A new folder appears in Library when you back up its first file. The import cards open the matching controls in Settings.
+- **Find a backup quickly.** Press **Ctrl+K** or **Cmd+K** to search file and folder names. Select a result to download it. On desktop, the bell opens recent backup activity.
+- **Browse recent photos.** Switch between the last 3, 7 or 30 days. Select **View all** to open Photos, or star a file to keep it in **Favorites** on this device.
+- **Make room for your gallery.** Use the panel icon to hide or reopen the web sidebar. On Android and iOS, tap the menu icon to navigate or the VaultWoven logo to return home.
 
 ## When to use VaultWoven
 
@@ -28,7 +29,7 @@ Already using the signed Android 1.0.1 release? [Download 1.0.2](#install-the-an
 | **Your Google storage is full** | Export older albums with [Google Takeout](https://takeout.google.com/), import the ZIP and test a download. Copying files leaves your Google storage usage unchanged. If you need space, manage the originals separately in Google Photos after verifying your copies. |
 | **Your photos are spread across accounts** | Import each Google account into its own folder, then add Apple Photos exports and camera albums. Search across them in **Library** without switching accounts. |
 | **You want a clearer view of your backups** | Open **Overview** on the web for file counts, storage totals and recent photos. Use **Transfers** to find interrupted uploads and **Settings → Backup health** to check saved files. |
-| **You’re switching phones** | Sign in with the same Telegram account on the new device. Browse **Photos** or **Files** and download the originals you need. Choose albums again to start backing up the new phone. |
+| **You’re switching phones** | Sign in with the same Telegram account on the new device. Browse **Photos** or **Library** and download the originals you need. Choose albums again to start backing up the new phone. |
 | **You need a whole album on your computer** | Filter the web **Library** by folder or date, then choose **Export filtered ZIP** or **Restore to folder**. |
 
 > **Before you start**
@@ -48,23 +49,23 @@ Already using the signed Android 1.0.1 release? [Download 1.0.2](#install-the-an
 
 ### Install the Android APK
 
-1. Open the [Android downloads folder](https://drive.google.com/drive/folders/1DGsyyk0jVgU5P8hsfC6WkOPRozgkFI_z?usp=sharing), select `VaultWoven-1.0.2.apk` and choose **Download**.
-2. Open `VaultWoven-1.0.2.apk` from **Downloads**. If Android requests permission to install from this source, grant it only to a trusted browser or file manager and revoke it afterward.
-3. Tap **Install**, open **VaultWoven** and sign in with Telegram. Choose **Backup** when you’re ready to grant photo access.
+1. Open the [Android downloads folder](https://drive.google.com/drive/folders/1DGsyyk0jVgU5P8hsfC6WkOPRozgkFI_z?usp=sharing), select the newest signed VaultWoven APK available and choose **Download**.
+2. Open the downloaded APK from **Downloads**. If Android requests permission to install from this source, grant it only to a trusted browser or file manager and revoke it afterward.
+3. Tap **Install** (or **Update** for an existing signed installation), open **VaultWoven** and sign in with Telegram. Choose **Backup** when you’re ready to grant photo access.
 
 **Updating from a debug build?** Android may reject the release APK because it uses a different signing key. Before uninstalling, confirm you can sign back in and recover your backups. Uninstalling clears your local session, preferences and unfinished transfers.
 
 <details>
-<summary>Verify the Android 1.0.2 download</summary>
+<summary>Verify the Android 1.0.7 APK</summary>
 
-Google Drive may be unable to scan APK files. To check that your copy matches the release, run this command in PowerShell from your download folder and compare the SHA-256 value.
+This checksum applies only to the signed 1.0.7 build. The downloads folder may contain earlier versions. To check that your copy matches the release, run this command in PowerShell from your download folder and compare the SHA-256 value.
 
 ```powershell
-Get-FileHash .\VaultWoven-1.0.2.apk -Algorithm SHA256
+Get-FileHash .\VaultWoven-1.0.7.apk -Algorithm SHA256
 ```
 
 ```text
-F1C93E198F9D83D34455AA451CA07E9DDFF90EA786AEE33382075368299A270D
+40DCBB6E2CD7EE271EB7B1E8B9D98788D2853EFC444A38363528CA22555BA746
 ```
 
 You can also [build a debug APK from source](mobile/README.md#build-a-debug-apk).
@@ -90,18 +91,20 @@ Use **Transfers** to select files, or **Settings → Apple Photos** to import ph
 1. **Sign in.** Enter your phone number with the country code, or choose **QR code** and scan it from Telegram's device settings. Complete two-step verification if prompted.
 2. **Confirm the destination.** Choose **Find or create private channel**. VaultWoven looks for your existing owner-only channel. To switch accounts later, open **Settings → Telegram → Change account**.
 3. **Send one test file.** On the web, open **Transfers**, select **Browse files** or drop a file into **Attach files**, then choose **Upload**. Use **Add folder** for a directory. In the native apps, use **Backup** for albums or **Settings** for a manual import.
-4. **Verify recovery.** Wait for the transfer to finish. Open **Library** on the web or **Files** on mobile, download the original and compare it with your source.
+4. **Verify recovery.** Wait for the transfer to finish. Open **Library**, download the original and compare it with your source.
 
 ## Automatic photo backup
 
 <table>
   <tr>
-    <th>Choose albums and upload conditions</th>
+    <th>Overview</th>
+    <th>Backup progress</th>
     <th>Manage accounts and imports</th>
   </tr>
   <tr>
-    <td align="center"><img src="SS/Mobile-backup.png" width="310" alt="Android Backup with Camera selected and Wi-Fi only enabled"></td>
-    <td align="center"><img src="SS/Mobile-settings.png" width="310" alt="Mobile Settings showing Telegram, Google Photos and Apple Photos"></td>
+    <td align="center"><img src="SS/Mobile-overview.png" width="310" alt="Mobile Overview with upload and folder actions"></td>
+    <td align="center"><img src="SS/Mobile-backup.png" width="310" alt="Android Backup with scheduled progress and pause controls"></td>
+    <td align="center"><img src="SS/Mobile-settings.png" width="310" alt="Mobile Settings with Telegram and Google Photos controls"></td>
   </tr>
 </table>
 
@@ -133,21 +136,32 @@ Use the web app to see the whole library at once. **Logical size** counts the fi
 
 | Menu | What you can do |
 | --- | --- |
-| **Overview** | Check file and photo counts, logical size, stored content and photos uploaded in the last 72 hours. |
+| **Overview** | Check file and photo counts, logical size, stored content and recent uploads. Click a size card to see how it is calculated. |
 | **Library** | Group by folder or date, search paths and tags, compare versions, download originals and restore folders. |
 | **Photos** | Browse thumbnails, preview photos and videos, filter favorites and select items. |
+| **Favorites** | Revisit starred items saved in this browser or app. |
 | **Transfers** | Upload batches and folders, review imports, pause or retry jobs and inspect transfer history. |
 | **Trash** | Restore items moved to trash and review retention before permanent removal. |
 | **Settings** | Change accounts, import photos, stage files, check backup health and manage reminders. |
 
-You can also stage files under **Settings → Attach files**. Choose **Continue to Transfers** to review them before uploading. Switching destinations clears that selection.
+### Library and Photos
+
+Use **Add files** in Library or **Add photos** in Photos. Open **Filters** to narrow the results, then use **Select** to choose individual items or **Select page** for the current page. Review the count before confirming deletion.
+
+| Library with filters open | Photos in grid view |
+| --- | --- |
+| ![Library toolbar, filters and date grouping](SS/Library.png) | ![Photos toolbar and previews](SS/Photos.png) |
+
+### Settings
+
+Find **Privacy**, **Help** and **Service status** in the Settings footer. You can also stage files under **Settings → Attach files**. Choose **Continue to Transfers** to review them before uploading. Switching destinations clears that selection.
 
 ![Settings drop area with Browse files and Continue to Transfers](SS/Settings-drop.png)
 
 ## Recover and manage files
 
 - **On another device**, sign in with the same Telegram account. Use **Rescan storage** on the web if recent items are missing. To recover several files, filter **Library** and choose **Export filtered ZIP** or **Restore to folder**.
-- **On mobile**, tap the download icon to save to Android Downloads or choose a location in iOS Files. Tap **Select** in Photos or Files to choose individual items. **Select all** includes every matching item, including results beyond the visible page. Use **Clear all** or **Cancel** to exit without deleting.
+- **On mobile**, tap the download icon to save to Android Downloads or choose a location in iOS Files. Tap **Select** in Photos or Library. Choose **Cancel** to exit without deleting.
 - **For recoverable removal**, use **Move to trash** on the web. **Delete** on mobile and **Delete selected photos** on the web permanently remove eligible Telegram backups after confirmation. Device originals stay in place.
 - **To check integrity**, open **Settings → Backup health → Check all backups** on the web. This reads backup data and can use substantial bandwidth. Repair requires the exact original file.
 

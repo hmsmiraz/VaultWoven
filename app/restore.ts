@@ -33,14 +33,16 @@ export async function restore(
   directory: boolean,
   policy: string,
   progress: (s: string) => void,
+  saveZip?: (data: Blob) => Promise<void>,
 ) {
   const w = window as any;
   const folder: FileSystemDirectoryHandle | undefined = directory
     ? await w.showDirectoryPicker({ mode: "readwrite" })
     : undefined;
-  const file = folder
-    ? undefined
-    : await w.showSaveFilePicker?.({ suggestedName: "VaultWoven.zip" });
+  const file =
+    folder || saveZip
+      ? undefined
+      : await w.showSaveFilePicker?.({ suggestedName: "VaultWoven.zip" });
   if (
     !folder &&
     !file &&
@@ -130,7 +132,8 @@ export async function restore(
     }
     if (writer) {
       const data = await writer.close();
-      if (!sink) {
+      if (saveZip) await saveZip(data as Blob);
+      else if (!sink) {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(data as Blob);
         a.download = "VaultWoven.zip";

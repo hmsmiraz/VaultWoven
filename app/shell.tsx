@@ -77,13 +77,15 @@ export function Install() {
       {feedback && <p role="status">{feedback}</p>}
       {prompt && (
         <button
+          aria-label="Install"
+          className="installApp"
           onClick={() => {
             if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname))
               dialog.current?.showModal();
             else void install();
           }}
         >
-          <Download size={16} /> Install
+          <Download size={16} /> <span>Install</span>
         </button>
       )}
     </>

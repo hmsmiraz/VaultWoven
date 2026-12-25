@@ -16,6 +16,11 @@ for (const f of fs.readdirSync("www"))
   if (/^[a-zA-Z0-9_-]+\.(js|css)$/.test(f)) fs.unlinkSync("www/" + f);
 for (const f of [
   "icon.svg",
+  "overview-folder.png",
+  "stat0.svg",
+  "stat1.svg",
+  "stat2.svg",
+  "stat3.svg",
   "telegram.svg",
   "apple-photos.png",
   "google-photos.png",

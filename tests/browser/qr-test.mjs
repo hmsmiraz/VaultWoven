@@ -1,4 +1,5 @@
-﻿import fs from "node:fs";
+import { openMenu } from "./menu.mjs";
+import fs from "node:fs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 // Intercept the dev bundle only in a clean browser context. No real credentials.
@@ -287,6 +288,7 @@ for (const channel of ["chrome", "msedge"]) {
     await p.reload();
     await p.waitForURL("**/#Overview");
     assert.equal(await loginButton("Send code").count(), 0);
+    await openMenu(p);
     await p.locator('nav a[href="#Settings"]').click();
     await loginButton("Change account").waitFor();
     p.once("dialog", (d) => d.accept());
@@ -347,6 +349,7 @@ for (const channel of ["chrome", "msedge"]) {
     await click("Find or create private channel");
     await p.getByText("Connected", { exact: true }).first().waitFor();
     for (const name of ["Photos", "Settings"]) {
+      await openMenu(p);
       await p.getByRole("link", { name, exact: true }).first().click();
       await p
         .getByRole("heading", {
@@ -358,14 +361,17 @@ for (const channel of ["chrome", "msedge"]) {
     }
     assert.deepEqual(keyErrors, []);
 
+    await openMenu(p);
     await p
       .getByRole("navigation")
       .getByRole("link", { name: "Transfers", exact: true })
       .click();
     await click("Upload queue to Telegram");
     await p.getByText(/2 uploaded/).waitFor();
+    await openMenu(p);
     await p.getByRole("link", { name: "Overview", exact: true }).click();
     await p.locator(".gallery .picture img").first().waitFor();
+    await openMenu(p);
     await p.getByRole("link", { name: "Photos", exact: true }).click();
     await p.locator(".browse .picture img").first().waitFor();
     assert.equal(
@@ -410,6 +416,7 @@ for (const channel of ["chrome", "msedge"]) {
     await click("Rescan storage");
     await p.getByRole("button", { name: "View Photo-81.jpg" }).waitFor();
     await p.getByText("direct.mp4", { exact: true }).first().waitFor();
+    await openMenu(p);
     await p.getByRole("link", { name: "Transfers", exact: true }).click();
     await p.locator("#single-backup input[type=file]").setInputFiles({
       name: "direct-copy.mp4",
@@ -430,7 +437,9 @@ for (const channel of ["chrome", "msedge"]) {
       ),
       false,
     );
+    await openMenu(p);
     await p.getByRole("link", { name: "Photos", exact: true }).click();
+    await click("Select");
     await p.getByRole("checkbox", { name: "Select Photo-81.jpg" }).check();
     p.once("dialog", (d) => d.accept());
     await click("Delete selected photos (1)");
@@ -459,8 +468,10 @@ for (const channel of ["chrome", "msedge"]) {
         media: { type: "photo" },
       };
     });
+    await openMenu(p);
     await p.getByRole("link", { name: "Settings", exact: true }).click();
     await click("Reconnect");
+    await openMenu(p);
     await p.getByRole("link", { name: "Photos", exact: true }).click();
     p.once("dialog", (d) => d.accept());
     await click("Remove extra preview");
@@ -470,6 +481,7 @@ for (const channel of ["chrome", "msedge"]) {
       window.deleted = undefined;
       delete window.sent[54];
     });
+    await click("Select");
     await p.getByRole("checkbox", { name: "Select pick.jpg" }).check();
     p.once("dialog", (d) => d.dismiss());
     await click("Delete selected photos (1)");
@@ -484,6 +496,7 @@ for (const channel of ["chrome", "msedge"]) {
       "Google popup, cancellation, expiration, batch transfer and deletion passed",
     );
     await p.evaluate(() => (window.oldFile = false));
+    await openMenu(p);
     await p.getByRole("link", { name: "Settings" }).click();
     const { ZipWriter, Uint8ArrayWriter, TextReader } =
       await import("@zip.js/zip.js");
@@ -502,6 +515,7 @@ for (const channel of ["chrome", "msedge"]) {
     });
     await p.getByText(/4 queued/).waitFor();
     await p.evaluate(() => (window.delay = true));
+    await openMenu(p);
     await p
       .getByRole("navigation")
       .getByRole("link", { name: "Transfers", exact: true })
@@ -533,6 +547,7 @@ for (const channel of ["chrome", "msedge"]) {
     );
     const archive = Buffer.from(await takeout.close());
     const selectExport = async () => {
+      await openMenu(p);
       await p
         .getByRole("navigation")
         .getByRole("link", { name: "Settings", exact: true })
@@ -551,6 +566,7 @@ for (const channel of ["chrome", "msedge"]) {
       ),
       false,
     );
+    await openMenu(p);
     await p
       .getByRole("navigation")
       .getByRole("link", { name: "Transfers", exact: true })
@@ -571,6 +587,7 @@ for (const channel of ["chrome", "msedge"]) {
     assert.equal(selected[0].captured, 1609459200000);
     assert.equal(selected[1].related, "Google Takeout/" + album + "sun.jpg");
     console.log(channel, "Takeout consent, album, date and sidecar passed");
+    await openMenu(p);
     await p.getByRole("link", { name: "Transfers", exact: true }).click();
     await p.reload();
     await p
@@ -585,11 +602,13 @@ for (const channel of ["chrome", "msedge"]) {
     await click("Send to Telegram");
     await p.getByText(/Telegram confirmed message #51/).waitFor();
     await p.reload();
+    await openMenu(p);
     await p
       .getByRole("navigation")
       .getByRole("link", { name: "Library", exact: true })
       .click();
     await p.locator("article").filter({ hasText: "icon.svg" }).waitFor();
+    await openMenu(p);
     await p
       .getByRole("navigation")
       .getByRole("link", { name: "Transfers", exact: true })

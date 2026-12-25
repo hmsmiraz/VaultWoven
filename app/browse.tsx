@@ -1,9 +1,25 @@
-﻿import { useState, useEffect, useMemo } from "react";
+import {
+  Search,
+  SlidersHorizontal,
+  ArrowDownWideNarrow,
+  SquareCheckBig,
+  LayoutGrid,
+  List,
+  Ellipsis,
+  Plus,
+  RefreshCw,
+  X,
+  Download,
+  Trash2,
+  Images,
+  FolderOpen,
+} from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
 import { Drawer } from "./shell";
 import Tile from "./gallery";
 import { edit, latest, pathOf, dateOf, get, put } from "./engine";
 import { clean, restore } from "./restore";
-import { fmt } from "./queue";
+
 import type { Provider, Item } from "./storage";
 type Props = {
   p: Provider;
@@ -14,6 +30,8 @@ type Props = {
   refresh: () => Promise<void>;
   download: (i: Item) => void;
   remove: (ids: number[]) => void;
+  add?: () => void;
+  saveZip?: (data: Blob) => Promise<void>;
   preview: (i: Item) => void;
 };
 function folderOf(item: Item) {
@@ -39,67 +57,7 @@ const groups = [
   "Recent",
 ];
 type Private = { tags?: string; fav?: boolean; viewed?: number };
-export function Overview({
-  items,
-  provider,
-  loading,
-}: {
-  items: Item[];
-  provider?: Provider;
-  loading: boolean;
-}) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(tick);
-  }, []);
-  const current = latest(items);
-  const physical = new Map(items.map((i) => [i.sha, i.size]));
-  const recent = current
-    .filter(
-      (i) =>
-        i.mime?.startsWith("image/") &&
-        i.created &&
-        i.created > now - 72 * 3600000 &&
-        i.created <= now,
-    )
-    .sort((a, b) => b.created! - a.created!);
-  return (
-    <>
-      <div className="metrics overview-metrics">
-        {[
-          ["Files", current.length],
-          [
-            "Photos",
-            current.filter((i) => i.mime?.startsWith("image/")).length,
-          ],
-          ["Logical size", fmt(current.reduce((n, i) => n + i.size, 0))],
-          [
-            "Stored content",
-            fmt([...physical.values()].reduce((n, v) => n + v, 0)),
-          ],
-        ].map(([title, value]) => (
-          <div key={title}>
-            {title}
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </div>
-      <h1 className="recent-title">Photos uploaded in the last 3 days</h1>
-      {provider && recent.length ? (
-        <div className="gallery">
-          {recent.map((item) => (
-            <Tile key={item.id} item={item} provider={provider}>
-              {null}
-            </Tile>
-          ))}
-        </div>
-      ) : (
-        !loading && <p>No photos uploaded in the last 3 days.</p>
-      )}
-    </>
-  );
-}
+export { Overview } from "./overview";
 export default function Browse({
   p,
   items,
@@ -110,7 +68,29 @@ export default function Browse({
   download,
   remove,
   preview,
+  add,
+  saveZip,
 }: Props) {
+  const [panel, show] = useState(""),
+    [selecting, select] = useState(false);
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (e.key === "Escape") show("");
+      if (
+        e.key === "/" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !(e.target as Element)?.closest("input,select,textarea,dialog")
+      ) {
+        e.preventDefault();
+        document
+          .querySelector<HTMLInputElement>(".gallerySearch input")
+          ?.focus();
+      }
+    }
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, []);
   const [query, search] = useState(""),
     [filter, type] = useState("All"),
     [order, sort] = useState("Newest"),
@@ -170,6 +150,7 @@ export default function Browse({
     () =>
       base
         .filter((i) => {
+          if (page === "Favorites" && !meta[i.id]?.fav) return false;
           if ((photos && !media(i)) || !pathOf(i).startsWith(folder))
             return false;
           if (
@@ -200,15 +181,17 @@ export default function Browse({
         .sort((a, b) =>
           filter === "Recent"
             ? (meta[b.id]?.viewed || 0) - (meta[a.id]?.viewed || 0)
-            : order === "Name"
-              ? a.name.localeCompare(b.name)
-              : order === "Size"
-                ? b.size - a.size
-                : order === "Oldest"
-                  ? dateOf(a) - dateOf(b)
-                  : dateOf(b) - dateOf(a),
+            : order === "Reverse"
+              ? b.name.localeCompare(a.name)
+              : order === "Name"
+                ? a.name.localeCompare(b.name)
+                : order === "Size"
+                  ? b.size - a.size
+                  : order === "Oldest"
+                    ? dateOf(a) - dateOf(b)
+                    : dateOf(b) - dateOf(a),
         ),
-    [base, query, folder, date, order, filter, meta, photos],
+    [base, query, folder, date, order, filter, meta, photos, page],
   );
   useEffect(() => {
     move(0);
@@ -233,18 +216,19 @@ export default function Browse({
   }, [matches, library, groupBy, order]);
   const chosen = filtered.filter((i) => selected.includes(i.id));
   const canDelete = (i: Item) =>
+    !trash &&
     !!p.deletePhotos &&
     i.id === (i.objectId || i.id) &&
     !!i.remote &&
-    i.mime?.startsWith("image/") &&
+    (!!saveZip || i.mime?.startsWith("image/")) &&
     !i.parts?.some((x) => x.kind === "part") &&
     items.filter((x) => x.remote === i.remote).length === 1;
-  async function act(fn: () => Promise<void>) {
+  async function act(fn?: () => Promise<void>) {
     if (busy) return;
     lock(true);
     say("Working…");
     try {
-      await fn();
+      await fn?.();
       mark([]);
       await refresh();
       say((s) => (s === "Working…" ? "Library updated." : s));
@@ -298,180 +282,343 @@ export default function Browse({
   const exports = chosen.length ? chosen : filtered;
   return (
     <div className="browse">
-      <div className="gallerybar">
-        <h2>
-          {trash ? "Trash" : photos ? "Gallery" : "Saved originals"} ·{" "}
-          {filtered.length}
-        </h2>
-        {library && (
-          <label>
-            Group by{" "}
-            <select
-              aria-label="Group by"
-              value={groupBy}
-              onChange={(e) => {
-                group(e.target.value);
-                move(0);
-              }}
-            >
-              <option>Date</option>
-              <option>Folder</option>
-            </select>
-          </label>
-        )}
-        <button disabled={busy} onClick={() => act(refresh)}>
-          Rescan storage
-        </button>
-        <button onClick={() => toggle(!grid)}>
-          {grid ? "List view" : "Grid view"}
-        </button>
-      </div>
-      {trash ? (
-        <p>
-          Keep for{" "}
-          <input
-            aria-label="Retention days"
-            type="number"
-            min="1"
-            max="3650"
-            value={days}
-            onChange={(e) => {
-              const d = Math.min(3650, Math.max(1, +e.target.value));
-              retain(d);
-              localStorage.setItem(key, String(d));
-            }}
-          />{" "}
-          days. Expired entries stay until confirmed deletion.
-        </p>
-      ) : (
-        <button aria-pressed={history} onClick={() => versions(!history)}>
-          {history ? "Show latest" : "Show versions"}
-        </button>
-      )}
-      <div className="tools">
-        <input
-          type="search"
-          aria-label="Search files, folders or tags"
-          placeholder="Search files, folders or tags"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        <select
-          aria-label="Type"
-          value={filter}
-          onChange={(e) => type(e.target.value)}
-        >
-          {groups
-            .filter((g) => !photos || !["Audio", "Documents"].includes(g))
-            .map((g) => (
-              <option key={g}>{g}</option>
-            ))}
-        </select>
-        <input
-          type="date"
-          aria-label="Date"
-          value={date}
-          onChange={(e) => when(e.target.value)}
-        />
-        <select
-          aria-label="Sort"
-          value={order}
-          onChange={(e) => sort(e.target.value)}
-        >
-          {["Newest", "Oldest", "Name", "Size"].map((g) => (
-            <option key={g}>{g}</option>
-          ))}
-        </select>
-        <select
-          value={folder}
-          aria-label="Folder tree"
-          onChange={(e) => enter(e.target.value)}
-        >
-          <option value="">All folders</option>
-          {dirs.map((d) => (
-            <option key={d}>{d}</option>
-          ))}
-        </select>
-      </div>
-      <div className="tools">
-        <button onClick={() => enter("")}>All files</button>
-        {folder
-          .split("/")
-          .filter(Boolean)
-          .map((seg, n, a) => (
-            <button
-              key={n}
-              onClick={() => enter(a.slice(0, n + 1).join("/") + "/")}
-            >
-              › {seg}
-            </button>
-          ))}
-      </div>
-      <div className="tools">
+      <div className="galleryHead">
+        <div>
+          <h1>{page}</h1>
+          <span>
+            {trash ? "Trash" : photos ? "Gallery" : "Saved originals"} ·{" "}
+            {filtered.length}
+          </span>
+        </div>
         <button
-          onClick={() => mark(chosen.length ? [] : rows.map((i) => i.id))}
+          aria-label="Rescan storage"
+          title="Rescan storage"
+          disabled={busy}
+          onClick={() => act()}
         >
-          {chosen.length
-            ? "Clear selection (" + chosen.length + ")"
-            : "Select page"}
+          <RefreshCw />
+          <span>Rescan storage</span>
         </button>
-        {chosen.length > 0 && (
-          <>
-            <button
-              disabled={busy}
-              onClick={() => change(chosen, trash ? "restore" : "trash")}
-            >
-              {trash ? "Restore selected" : "Move to trash"}
-            </button>
-            {!trash && (
-              <button disabled={busy} onClick={() => change(chosen, "move")}>
-                Move selected
-              </button>
-            )}
-          </>
-        )}
-        {p.deletePhotos && (
+        {!trash && (
           <button
-            className="danger"
-            disabled={
-              busy ||
-              !chosen.length ||
-              chosen.length > 50 ||
-              !chosen.every(canDelete)
+            className="violetAction"
+            disabled={busy}
+            onClick={
+              add ||
+              (() => {
+                location.hash = "Transfers";
+              })
             }
-            onClick={() => remove(chosen.map((i) => i.remote!))}
           >
-            Delete selected photos ({chosen.length})
+            <Plus />
+            {photos ? "Add photos" : "Add files"}
           </button>
         )}
       </div>
-      <div className="tools">
-        <button
-          disabled={busy || !exports.length}
-          onClick={() => act(() => restore(p, exports, false, policy, say))}
-        >
-          {chosen.length ? "Export selected ZIP" : "Export filtered ZIP"}
-        </button>
-        {typeof window !== "undefined" && "showDirectoryPicker" in window && (
-          <>
-            <select
-              aria-label="Existing files"
-              value={policy}
-              onChange={(e) => choose(e.target.value)}
-            >
-              <option value="rename">Rename conflicts</option>
-              <option value="skip">Skip existing</option>
-              <option value="overwrite">Overwrite existing</option>
-            </select>
-            <button
-              disabled={busy || !exports.length}
-              onClick={() => act(() => restore(p, exports, true, policy, say))}
-            >
-              Restore to folder
+      <div className="galleryTools">
+        <div className="gallerySearch">
+          <Search />
+          <input
+            type="search"
+            aria-label="Search files, folders or tags"
+            placeholder={
+              photos
+                ? "Search photos, folders or tags"
+                : "Search files, folders or tags"
+            }
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          {query ? (
+            <button aria-label="Clear search" onClick={() => search("")}>
+              <X />
             </button>
-          </>
-        )}
+          ) : (
+            <kbd>/</kbd>
+          )}
+        </div>
+        <button
+          aria-label="Filters"
+          aria-expanded={panel === "filters"}
+          onClick={() => show(panel === "filters" ? "" : "filters")}
+        >
+          <SlidersHorizontal />
+          <span>Filters</span>
+          {[folder, date, filter !== "All", history].filter(Boolean).length ||
+            ""}
+        </button>
+        <label className="gallerySort" title={"Sort by " + order}>
+          <ArrowDownWideNarrow />
+          <select
+            aria-label="Sort"
+            value={order}
+            onChange={(e) => sort(e.target.value)}
+          >
+            {Object.entries({
+              Newest: "Newest first",
+              Oldest: "Oldest first",
+              Name: "Name A-Z",
+              Reverse: "Name Z-A",
+              Size: "Largest first",
+            }).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          aria-label={selecting ? "Cancel selection" : "Select"}
+          disabled={!filtered.length && !selecting}
+          aria-pressed={selecting}
+          onClick={() => {
+            show("");
+            select(!selecting);
+            mark([]);
+          }}
+        >
+          {selecting ? <X /> : <SquareCheckBig />}
+          <span>{selecting ? "Cancel" : "Select"}</span>
+        </button>
+        <div className="viewSwitch">
+          {[true, false].map((v) => (
+            <button
+              key={String(v)}
+              aria-label={v ? "Grid view" : "List view"}
+              aria-pressed={grid === v}
+              onClick={() => toggle(v)}
+            >
+              {v ? <LayoutGrid /> : <List />}
+            </button>
+          ))}
+        </div>
+        <button
+          aria-label="More actions"
+          aria-expanded={panel === "more"}
+          onClick={() => show(panel === "more" ? "" : "more")}
+        >
+          <Ellipsis />
+        </button>
       </div>
+      {panel === "filters" && (
+        <div className="actionPanel">
+          <label>
+            Type{" "}
+            <select
+              aria-label="Type"
+              value={filter}
+              onChange={(e) => type(e.target.value)}
+            >
+              {groups
+                .filter((g) => !photos || !["Audio", "Documents"].includes(g))
+                .map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Date
+            <input
+              type="date"
+              aria-label="Date"
+              value={date}
+              onChange={(e) => when(e.target.value)}
+            />
+          </label>
+          <label>
+            Folder{" "}
+            <select
+              value={folder}
+              aria-label="Folder tree"
+              onChange={(e) => enter(e.target.value)}
+            >
+              <option value="">All folders</option>
+              {dirs.map((d) => (
+                <option key={d}>{d}</option>
+              ))}
+            </select>
+          </label>{" "}
+          {library && (
+            <label>
+              Group by{" "}
+              <select
+                aria-label="Group by"
+                value={groupBy}
+                onChange={(e) => {
+                  group(e.target.value);
+                  move(0);
+                }}
+              >
+                <option>Date</option>
+                <option>Folder</option>
+              </select>
+            </label>
+          )}
+          <button
+            onClick={() => {
+              type("All");
+              when("");
+              enter("");
+              versions(false);
+            }}
+          >
+            Clear filters
+          </button>
+          <button className="violetAction" onClick={() => show("")}>
+            Done
+          </button>
+        </div>
+      )}
+      {panel === "more" && (
+        <div className="actionPanel">
+          <button
+            disabled={!rows.length}
+            onClick={() => {
+              select(true);
+              mark(rows.map((i) => i.id));
+              show("");
+            }}
+          >
+            Select page
+          </button>
+          {trash ? (
+            <>
+              {" "}
+              <p>
+                Keep for{" "}
+                <input
+                  aria-label="Retention days"
+                  type="number"
+                  min="1"
+                  max="3650"
+                  value={days}
+                  onChange={(e) => {
+                    const d = Math.min(3650, Math.max(1, +e.target.value));
+                    retain(d);
+                    localStorage.setItem(key, String(d));
+                  }}
+                />{" "}
+                days. Expired entries stay until confirmed deletion.
+              </p>
+            </>
+          ) : (
+            <button aria-pressed={history} onClick={() => versions(!history)}>
+              {history ? "Show latest" : "Show versions"}
+            </button>
+          )}
+          <button
+            disabled={busy || !exports.length}
+            onClick={() =>
+              act(() => restore(p, exports, false, policy, say, saveZip))
+            }
+          >
+            {chosen.length ? "Export selected ZIP" : "Export filtered ZIP"}
+          </button>
+          {!saveZip &&
+            typeof window !== "undefined" &&
+            "showDirectoryPicker" in window && (
+              <>
+                <select
+                  aria-label="Existing files"
+                  value={policy}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  <option value="rename">Rename conflicts</option>
+                  <option value="skip">Skip existing</option>
+                  <option value="overwrite">Overwrite existing</option>
+                </select>
+                <button
+                  disabled={busy || !exports.length}
+                  onClick={() =>
+                    act(() => restore(p, exports, true, policy, say))
+                  }
+                >
+                  Restore to folder
+                </button>
+              </>
+            )}
+        </div>
+      )}
+      {(folder || date || filter !== "All" || history) && (
+        <div className="chips">
+          {folder && (
+            <button onClick={() => enter("")}>
+              {folder}
+              <X />
+            </button>
+          )}
+          {date && (
+            <button onClick={() => when("")}>
+              {date}
+              <X />
+            </button>
+          )}
+          {filter !== "All" && (
+            <button onClick={() => type("All")}>
+              {filter}
+              <X />
+            </button>
+          )}
+          {history && (
+            <button onClick={() => versions(false)}>
+              All versions
+              <X />
+            </button>
+          )}
+        </div>
+      )}
+      {selecting && (
+        <div className="actionPanel">
+          <strong>{chosen.length} selected</strong>
+          <button
+            disabled={!rows.length}
+            onClick={() => mark(chosen.length ? [] : rows.map((i) => i.id))}
+          >
+            {chosen.length ? "Deselect all" : "Select page"}
+          </button>{" "}
+          {chosen.length > 0 && (
+            <>
+              <button
+                disabled={busy}
+                onClick={() => change(chosen, trash ? "restore" : "trash")}
+              >
+                {trash ? "Restore selected" : "Move to trash"}
+              </button>
+              {!trash && (
+                <button disabled={busy} onClick={() => change(chosen, "move")}>
+                  Move selected
+                </button>
+              )}
+            </>
+          )}
+          {!trash && p.deletePhotos && (
+            <button
+              className="danger"
+              disabled={
+                busy ||
+                !chosen.length ||
+                chosen.length > 50 ||
+                !chosen.every(canDelete)
+              }
+              onClick={() => remove(chosen.map((i) => i.remote!))}
+            >
+              Delete selected {saveZip && library ? "files" : "photos"} (
+              {chosen.length})
+            </button>
+          )}
+          {chosen.length > 0 && panel !== "more" && (
+            <button
+              disabled={busy}
+              onClick={() =>
+                act(() => restore(p, exports, false, policy, say, saveZip))
+              }
+            >
+              <Download />
+              Export selected ZIP
+            </button>
+          )}
+        </div>
+      )}
       <p role="status">{message}</p>
       <div className={grid ? "gallery" : "gallery rows"}>
         {rows.map((i, n) => (
@@ -485,26 +632,30 @@ export default function Browse({
               item={i}
               onView={() => update(i, { viewed: Date.now() })}
             >
-              <input
-                type="checkbox"
-                aria-label={"Select " + i.name}
-                checked={selected.includes(i.id)}
-                onChange={(e) =>
-                  mark(
-                    e.target.checked
-                      ? [...selected, i.id]
-                      : selected.filter((x) => x !== i.id),
-                  )
-                }
-              />
+              {selecting && (
+                <input
+                  type="checkbox"
+                  aria-label={"Select " + i.name}
+                  checked={selected.includes(i.id)}
+                  onChange={(e) =>
+                    mark(
+                      e.target.checked
+                        ? [...selected, i.id]
+                        : selected.filter((x) => x !== i.id),
+                    )
+                  }
+                />
+              )}
               <button
+                aria-label="Download"
+                title="Download"
                 disabled={busy}
                 onClick={() => {
                   update(i, { viewed: Date.now() });
                   download(i);
                 }}
               >
-                Download
+                <Download size={17} />
               </button>
               <button
                 aria-label="Favorite"
@@ -515,10 +666,12 @@ export default function Browse({
               {canDelete(i) && (
                 <button
                   disabled={busy}
+                  aria-label="Delete"
+                  title="Delete"
                   className="danger"
                   onClick={() => remove([i.remote!])}
                 >
-                  Delete
+                  <Trash2 size={17} />
                 </button>
               )}
               {i.preview && (
@@ -580,11 +733,35 @@ export default function Browse({
         ))}
       </div>
       {!filtered.length && (
-        <p role="status">
-          {!items.length
-            ? "Your library is empty. Add files in Transfers."
-            : "No matching files."}
-        </p>
+        <div className="galleryEmpty" role="status">
+          {photos ? <Images /> : <FolderOpen />}
+          <h2>
+            {trash && !base.length
+              ? "Trash is empty"
+              : !items.length
+                ? "Your library is empty"
+                : "No matching files."}
+          </h2>
+          {query || filter !== "All" || folder || date ? (
+            <button
+              onClick={() => {
+                search("");
+                type("All");
+                when("");
+                enter("");
+              }}
+            >
+              Clear search and filters
+            </button>
+          ) : (
+            !trash && (
+              <p>
+                Use {photos ? "Add photos" : "Add files"} to start a backup in{" "}
+                {add ? "your private channel" : "Transfers"}.
+              </p>
+            )
+          )}
+        </div>
       )}
       {filtered.length > limit && (
         <div className="tools">
